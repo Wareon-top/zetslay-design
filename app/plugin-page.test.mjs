@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -268,7 +269,7 @@ test('rarity labels match the catalog levels and ignore arbitrary metadata',()=>
 
 for (const layout of ['separate', 'inline', 'unknown']) test(`focused rarity deployment handles ${layout} VPS cover layout without losing local changes`,async()=>{
   const {mkdtempSync,mkdirSync,writeFileSync,rmSync,existsSync}=await import('node:fs');const {join}=await import('node:path');const {spawnSync}=await import('node:child_process');
-  const root=mkdtempSync(new URL('./rarity-stage-',import.meta.url).pathname);
+  const root=mkdtempSync(fileURLToPath(new URL('./rarity-stage-',import.meta.url)));
   try{
     const local=join(root,'local'),out=join(root,'out');mkdirSync(local);
     const oldFragment=`</a></div><div class="plugin-card__cover-meta">\$\{adminMark\}<span class="plugin-card__badge \$\{tone === 'green' ? 'plugin-card__badge--work' : tone === 'blue' ? 'plugin-card__badge--pause' : 'plugin-card__badge--soon'\}">\$\{status\}</span></div>`;
@@ -284,7 +285,7 @@ for (const layout of ['separate', 'inline', 'unknown']) test(`focused rarity dep
     if(layout==='inline') beforePage=beforePage.replace(/<button class="button button--ghost button--wide" type="button" data-cover-plugin=.*?Изменить обложку в каталоге<\/button>/,'');
     writeFileSync(join(local,'plugin-page.js'),beforePage);
     writeFileSync(join(local,'index.html'),'<head><meta name="zetslay-api-base-url" content="https://api.zetslay.pro"></head><script src="plugin-page.js?v=old" defer></script><script src="app.js?v=old" defer></script>');
-    const stage=new URL('../deploy/stage-plugin-rarity-ui.py',import.meta.url).pathname,incoming=new URL('./',import.meta.url).pathname;
+    const stage=fileURLToPath(new URL('../deploy/stage-plugin-rarity-ui.py',import.meta.url)),incoming=fileURLToPath(new URL('./',import.meta.url));
     let r=spawnSync('python3',[stage,local,incoming,out],{encoding:'utf8'});
     if(layout==='unknown'){
       assert.notEqual(r.status,0);assert.match(r.stderr,/Неизвестная разметка карточки/);assert.ok(!existsSync(out));

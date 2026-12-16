@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
@@ -55,7 +56,7 @@ test('author lookup failures and stale responses never render a misleading profi
   a.run("apiRequest=async()=>{throw {code:'NOT_FOUND'}}");await a.run(`showAuthor('${dto.profile.authorId}')`);assert.match(a.author.innerHTML,/скрыл карточку/);
 });
 test('deployment preserves VPS edits, removes only retired views and runs idempotently',()=>{
-  const root=mkdtempSync(new URL('./profile-stage-',import.meta.url).pathname);
+  const root=mkdtempSync(fileURLToPath(new URL('./profile-stage-',import.meta.url)));
   try{
     const local=join(root,'local'),out=join(root,'out');mkdirSync(local);
     const original=appSource.replace(/^[ \t]*if \(typeof (?:resetProfileState|renderProfile|loadProfile|renderProfileRoute) === 'function'\)[^\n]*\n/gm,'').replace(/^[ \t]*viewName = typeof normalizeProfileRoute[^\n]*\n/gm,'').replace(/^[ \t]*const authorId = typeof parseAuthorRoute[^\n]*\n/gm,'').replace(", profile: 'Профиль', author: 'Карточка автора'",'').replace("authorId ? 'author' : route ? 'plugin'","route ? 'plugin'").replace('route || authorId ? viewName','route ? viewName').replace("if (authState.user) setView('profile'); else setAuthModal(true)",'setAuthModal(true)')+'\n// VPS_CUSTOM_PROXY_AND_CATALOG\n';
@@ -63,7 +64,7 @@ test('deployment preserves VPS edits, removes only retired views and runs idempo
     html=html.replace('<button class="nav-item" type="button" data-view-target="profile"><svg><use href="#i-user"/></svg><span>Профиль</span></button>','<button class="nav-item" type="button" data-view-target="telegram"><span>Telegram</span></button>\n<button class="nav-item" type="button" data-view-target="security"><span>Безопасность</span></button>');
     html=html.replace('<section class="view" data-view="guide"','<section class="view" data-view="telegram"><section><p>BOT_SETTINGS</p></section></section>\n<section class="view" data-view="security"><section><p>SESSION_SETTINGS</p></section></section>\n<section class="view" data-view="guide"');
     writeFileSync(join(local,'app.js'),original);writeFileSync(join(local,'index.html'),html);
-    const script=new URL('../deploy/stage-profile-ui.py',import.meta.url).pathname,incoming=new URL('./',import.meta.url).pathname;
+    const script=fileURLToPath(new URL('../deploy/stage-profile-ui.py',import.meta.url)),incoming=fileURLToPath(new URL('./',import.meta.url));
     let r=spawnSync('python3',[script,local,incoming,out],{encoding:'utf8'});assert.equal(r.status,0,r.stderr);
     const app=readFileSync(join(out,'app.js'),'utf8'),page=readFileSync(join(out,'index.html'),'utf8');assert.match(app,/VPS_CUSTOM_PROXY_AND_CATALOG/);assert.ok(app.includes('function confirmConnectionReset'));assert.match(page,/https:\/\/api.zetslay.pro/);assert.doesNotMatch(page,/data-view="(?:telegram|security)"|data-view-target="(?:telegram|security)"/);assert.match(page,/data-view="profile"/);assert.match(page,/data-view="author"/);
     const unchanged=name=>new RegExp('^(?:async )?function '+name+'\\([^\\n]*\\) \\{.*?^\\}\\n','ms');for(const name of ['renderPlugins','renderConnectionWizard','advanceConnectionWizard','confirmConnectionReset'])assert.equal(app.match(unchanged(name))[0],original.match(unchanged(name))[0]);
