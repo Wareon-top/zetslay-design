@@ -41,7 +41,9 @@ function mountLegalCabinet(){if(!authState.user||!authState.token)return;if(lega
  if(!legalUi.data&&!legalUi.loading)loadLegalRequests();
 }
 async function loadLegalRequests(admin=false,offset=0){if(!authState.user||legalUi.busy||legalUi.loading)return;const token=authState.token,sequence=++legalUi.sequence;legalUi.token=token;legalUi.loading=true;const status=document.querySelector('[data-legal-load-status]');if(status)status.textContent='Загружаем обращения…';
- try{const result=await apiRequest(admin?`/api/v1/admin/legal/requests?offset=${offset}`:`/api/v1/legal/requests?offset=${offset}`,{authenticated:true});if(token!==authState.token||sequence!==legalUi.sequence)return;if(admin){legalUi.admin=result;legalUi.offset=offset;}else{legalUi.data=result;legalUi.ownOffset=offset;}renderLegalRequests();if(status?.isConnected)status.textContent='';}
+ try{const result=await apiRequest(admin?`/api/v1/admin/legal/requests?offset=${offset}`:`/api/v1/legal/requests?offset=${offset}`,{authenticated:true});if(token!==authState.token||sequence!==legalUi.sequence)return;
+ if(!Array.isArray(result?.requests)||result.requests.some(row=>!row||typeof row!=="object"))throw new Error("Не удалось получить список обращений. Повторите загрузку.");
+ if(admin){legalUi.admin=result;legalUi.offset=offset;}else{legalUi.data=result;legalUi.ownOffset=offset;}renderLegalRequests();if(status?.isConnected)status.textContent='';}
  catch(e){if(token===authState.token&&sequence===legalUi.sequence&&status?.isConnected)status.textContent=humanError(e);}
  finally{if(token===authState.token&&sequence===legalUi.sequence)legalUi.loading=false;}
 }

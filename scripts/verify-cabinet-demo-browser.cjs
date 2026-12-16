@@ -33,7 +33,9 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://fixtu
   await gate('messages').locator('[data-demo-thread="1"]').click();assert.equal(await gate('messages').locator('.demo-bubble--mine').count(),0);await gate('messages').locator('[data-demo-thread="0"]').click();assert.equal(await gate('messages').locator('.demo-bubble--mine').count(),1);
   await page.evaluate(()=>{cabinetDemoData().sent[0][0]='Здравствуйте! Пришлите, пожалуйста, номер заказа — помогу с активацией.';subscriptionApply();});
   await capture('messages');
-  await navigate('lots');await gate('lots').locator('[data-demo-lot="0"]').click();assert.match(await gate('lots').locator('.demo-lot').first().innerText(),/На паузе/);assert.equal(await page.evaluate(()=>cabinetDemoData().completed.length),3);
+  await navigate('lots');
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'lot action label stays inside the table scroller');
+  await gate('lots').locator('[data-demo-lot="0"]').click();assert.match(await gate('lots').locator('.demo-lot').first().innerText(),/На паузе/);assert.equal(await page.evaluate(()=>cabinetDemoData().completed.length),3);
   await capture('lots');
   await navigate('finance');assert.ok(await gate('finance').locator('tbody tr').count()>1,'order search does not leak into finance');await capture('finance');
   assert.equal(await page.evaluate(()=>demoFixture.calls.filter(c=>c.method==='POST').length),0,'trying the demo never sends a POST');

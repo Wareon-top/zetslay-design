@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
-const source=readFileSync(new URL('./export-landing-plugins.mjs',import.meta.url),'utf8').replace(/^import pg from 'pg';\n/m,'');
+const source=readFileSync(new URL('./export-landing-plugins.mjs',import.meta.url),'utf8').replace(/^import pg from 'pg';\r?\n/m,'');
 async function run(rows,{fail=false}={}){
   const statements=[];let output='',error='',released=false,ended=false;
   const client={async query(sql,params){statements.push({sql,params});if(sql.startsWith('SELECT')){if(fail)throw new Error('secret database address and password');return {rows};}return {rows:[]};},release(){released=true;}};

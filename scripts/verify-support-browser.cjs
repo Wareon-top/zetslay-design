@@ -25,7 +25,7 @@ const server=http.createServer(async(req,res)=>{
   else{const after=url.searchParams.get('after'),before=url.searchParams.get('before');data={ticket:dto(admin),messages:messages.filter(m=>(after===null||m.sequence>Number(after))&&(before===null||m.sequence<Number(before))),events:[{kind:'created',role:'user',details:{status:'open',priority:ticket.priority},createdAt:ticket.createdAt}],hasEarlier:false,hasMore:false};}
   res.setHeader('content-type','application/json');return res.end(JSON.stringify({data}));
  }
- const path=join(root,url.pathname);if(!path.startsWith(root+'/')){res.statusCode=404;return res.end();}try{res.setHeader('content-type',path.endsWith('.js')?'text/javascript':path.endsWith('.css')?'text/css':path.endsWith('.woff2')?'font/woff2':'application/octet-stream');res.end(readFileSync(path));}catch{res.statusCode=404;res.end();}
+ const path=join(root,url.pathname);if(!path.startsWith(root+require('node:path').sep)){res.statusCode=404;return res.end();}try{res.setHeader('content-type',path.endsWith('.js')?'text/javascript':path.endsWith('.css')?'text/css':path.endsWith('.woff2')?'font/woff2':'application/octet-stream');res.end(readFileSync(path));}catch{res.statusCode=404;res.end();}
 });
 (async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const browser=await chromium.launch({headless:true,executablePath:process.env.ZETSLAY_TEST_BROWSER_PATH||undefined,args:['--no-sandbox','--disable-dev-shm-usage']});
  try{for(const [name,viewport,light]of [['desktop',{width:1440,height:1080},false],['mobile',{width:390,height:844},false],['light',{width:1440,height:1080},true]]){

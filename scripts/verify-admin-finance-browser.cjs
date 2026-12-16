@@ -26,7 +26,7 @@ const server=http.createServer(async(req,res)=>{
   }else{queries.push(url.searchParams.toString());data=report(url.searchParams.get('period'));}
   res.setHeader('content-type','application/json');return res.end(JSON.stringify({data}));
  }
- const path=join(root,req.url.split('?')[0]);if(!path.startsWith(root+'/')){res.statusCode=404;return res.end();}try{res.setHeader('content-type',path.endsWith('.js')?'text/javascript':path.endsWith('.css')?'text/css':'application/octet-stream');res.end(readFileSync(path));}catch{res.statusCode=404;res.end();}
+ const path=join(root,req.url.split('?')[0]);if(!path.startsWith(root+require('node:path').sep)){res.statusCode=404;return res.end();}try{res.setHeader('content-type',path.endsWith('.js')?'text/javascript':path.endsWith('.css')?'text/css':'application/octet-stream');res.end(readFileSync(path));}catch{res.statusCode=404;res.end();}
 });
 (async()=>{
  await new Promise(r=>server.listen(0,'127.0.0.1',r));const browser=await chromium.launch({executablePath:process.env.ZETSLAY_TEST_BROWSER_PATH||undefined,headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});

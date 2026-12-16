@@ -66,7 +66,9 @@ function renderAccountSecurity(){
 async function loadAccountSecurity(){
  if(!authState.token||accountSecurityUi.loading||accountSecurityUi.busy)return;
  const token=authState.token,request=++accountSecurityUi.request,revision=accountSecurityUi.revision;accountSecurityUi.token=token;accountSecurityUi.loading=true;accountSecurityUi.error='';renderAccountSecurity();
- try{const [data,health]=await Promise.all([apiRequest('/api/v1/account/security',{authenticated:true,signal:AbortSignal.timeout(15000)}),apiRequest('/api/v1/account/sync-health',{authenticated:true,signal:AbortSignal.timeout(15000)})]);if(token!==authState.token||request!==accountSecurityUi.request||revision!==accountSecurityUi.revision)return;Object.assign(accountSecurityUi,{data,health});}
+ try{const [data,health]=await Promise.all([apiRequest('/api/v1/account/security',{authenticated:true,signal:AbortSignal.timeout(15000)}),apiRequest('/api/v1/account/sync-health',{authenticated:true,signal:AbortSignal.timeout(15000)})]);if(token!==authState.token||request!==accountSecurityUi.request||revision!==accountSecurityUi.revision)return;
+ if(!Array.isArray(data?.sessions)||data.sessions.some(row=>!row||typeof row!=="object"))throw new Error("Не удалось получить список сессий. Повторите загрузку.");
+ Object.assign(accountSecurityUi,{data,health});}
  catch(error){if(token===authState.token&&request===accountSecurityUi.request&&revision===accountSecurityUi.revision)accountSecurityUi.error=humanError(error);}
  finally{if(token===authState.token&&request===accountSecurityUi.request&&revision===accountSecurityUi.revision){accountSecurityUi.loading=false;renderAccountSecurity();}}
 }
