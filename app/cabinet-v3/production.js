@@ -6,7 +6,7 @@
   'use strict';
   if(typeof state==='undefined'||typeof authState==='undefined'||typeof setView!=='function')return;
   const M=window.ZSCabinetModel, E=escapeHtml, $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
-  const base='cabinet-v3/assets/img/', hq={"account":"account.webp","telegram-bot":"telegram-bot.webp","funpay-store":"funpay-store.webp","subscription":"subscription.webp","proxy-router":"proxy-router.webp","cat-currency":"cat-currency.webp","cat-rent":"cat-rent.webp","cat-tools":"cat-tools.webp","cat-reviews":"cat-reviews.webp","plg-stars":"plg-stars.webp","plg-robux":"plg-robux.webp","plg-rent":"plg-rent.webp","plg-steam":"plg-steam.webp","plg-prices":"plg-prices.webp","plg-cloner":"plg-cloner.webp","plg-pause":"plg-pause.webp","plg-priority":"plg-priority.webp","plg-ai":"plg-ai.webp","plg-remind":"plg-remind.webp","funpay-link":"funpay-link.webp","zetslay-z":"zetslay-z.webp","plan-growth":"plan-growth.webp","plan-maximum":"plan-maximum.webp","plan-pro":"plan-pro.webp","plan-start":"plan-start.webp","plugin-stars":"plg-stars.webp","plugin-rent":"plg-rent.webp","plg-roblox-lzt":"plg-roblox-lzt.webp","plg-tiktok-lzt":"plg-tiktok-lzt.webp","plg-ticket-pilot":"plg-ticket-pilot.webp","plg-confirm-reminder":"plg-confirm-reminder.webp","plg-review-bonus":"plg-review-bonus.webp","plg-auto-gift":"plg-auto-gift.webp"};
+  const base='cabinet-v3/assets/img/', hq={"account":"account.webp","telegram-bot":"telegram-bot.webp","funpay-store":"funpay-store.webp","subscription":"subscription.webp","proxy-router":"proxy-router.webp","cat-currency":"cat-currency.webp","cat-rent":"cat-rent.webp","cat-tools":"cat-tools.webp","cat-reviews":"cat-reviews.webp","plg-stars":"plg-stars.webp","plg-robux":"plg-robux.webp","plg-rent":"plg-rent.webp","plg-steam":"plg-steam.webp","plg-prices":"plg-prices.webp","plg-cloner":"plg-cloner.webp","plg-pause":"plg-pause.webp","plg-priority":"plg-priority.webp","plg-ai":"plg-ai.webp","plg-remind":"plg-remind.webp","funpay-link":"funpay-link.webp","zetslay-z":"zetslay-z.webp","plan-growth":"plan-growth.webp","plan-maximum":"plan-maximum.webp","plan-pro":"plan-pro.webp","plan-start":"plan-start.webp","plugin-stars":"plg-stars.webp","plugin-rent":"plg-rent.webp","plg-roblox-lzt":"plg-roblox-lzt.webp","plg-tiktok-lzt":"plg-tiktok-lzt.webp","plg-ticket-pilot":"plg-ticket-pilot.webp","plg-confirm-reminder":"plg-confirm-reminder.webp","plg-review-bonus":"plg-review-bonus.webp","plg-auto-gift":"plg-auto-gift.webp","plg-gemini-links":"plg-gemini-links.webp"};
   const artSource=name=>Object.hasOwn(hq,name)?'cabinet-v3/assets/quality-v2/'+hq[name]:base+name+'.webp';
   const svg=n=>window.ZSIcons.svg(n), art=(name,cls='')=>`<img class="${cls}" src="${artSource(name)}" alt="" loading="lazy" decoding="async">`;
   const virtual=new Set(['connection','telegram','security','documents','proxy-shop']);
@@ -29,6 +29,37 @@
       el.setAttribute('aria-label',titleOf(id));el.innerHTML=cover(titleOf(id))+'<div data-zs-account-content></div>';stack.append(el);
     }
   }
+  const profileSections = ['connection','telegram','security','documents'];
+  let profileMenuExpanded = false;
+  // Keep account navigation usable while the optional presentation script loads.
+  function groupProfileNavigation(nav) {
+    const profile = $('[data-view-target="profile"]',nav);
+    if (!profile) return;
+    const row = document.createElement('div');
+    row.className = 'nav__row';
+    profile.before(row);
+    row.append(profile);
+    const expand = document.createElement('button');
+    expand.type = 'button';
+    expand.className = 'nav__expand';
+    expand.dataset.zsProfileExpand = '';
+    expand.setAttribute('aria-controls','zs-profile-sub');
+    expand.setAttribute('aria-label','Подразделы профиля');
+    expand.innerHTML = svg('chevron');
+    row.append(expand);
+
+    const sub = document.createElement('div');
+    sub.className = 'nav__sub';
+    sub.id = 'zs-profile-sub';
+    sub.hidden = true;
+    row.after(sub);
+    for (const id of profileSections) {
+      const item = $$('[data-view-target]',nav).find(node=>node.dataset.viewTarget === id);
+      if (!item) continue;
+      item.classList.add('nav__subitem');
+      sub.append(item);
+    }
+  }
   function nav() {
     const node=$('.sidebar-nav');if(!node||node.dataset.zsReady)return;
     const retained=new Map($$('[data-view-target]',node).map(n=>[n.dataset.viewTarget,n]));
@@ -47,7 +78,8 @@
       }
       node.append(section);
     }
-    if(admin){const group=document.createElement('div');group.className='zs-nav-group';group.dataset.zsAdminGroup='';group.append(admin);node.append(group);}
+    groupProfileNavigation(node);
+    if(admin){const group=document.createElement('div');group.className='zs-nav-group';group.dataset.zsAdminGroup='';group.hidden=admin.hidden;group.append(admin);node.append(group);}
     if(blog)node.append(blog);
     $('.workspace-switcher')?.setAttribute('data-zs-route','connection');
     $('.workspace-switcher')?.setAttribute('role','button');$('.workspace-switcher')?.setAttribute('tabindex','0');
@@ -63,7 +95,12 @@
       if(on)n.setAttribute('aria-current','page');else n.removeAttribute('aria-current');
     });
     const c=$('[data-zs-collapse]');if(c){const collapsed=document.body.classList.contains('zs-nav-collapsed');c.setAttribute('aria-pressed',String(collapsed));c.setAttribute('aria-label',collapsed?'Развернуть меню':'Свернуть меню');}
-    const admin=$('[data-admin-nav]'), group=$('[data-zs-admin-group]');if(group)group.hidden=!admin||admin.hidden;
+    const profileSub = $('#zs-profile-sub');
+    if (profileSub) {
+      const expanded = profileMenuExpanded || selected === 'profile' || profileSections.includes(selected);
+      profileSub.hidden = !expanded;
+      $('[data-zs-profile-expand]')?.setAttribute('aria-expanded',String(expanded));
+    }
     const label=$('#current-view-label');if(label)label.textContent=titleOf(selected);
     $$('[data-nav-orders],[data-nav-messages],.sidebar-nav b').forEach(n=>{if(n.textContent.trim()==='0')n.hidden=true;});
     $('.mobile-menu')?.setAttribute('aria-expanded',String($('.sidebar').classList.contains('is-open')));
@@ -198,7 +235,7 @@
     const action=$('.plugin-page-action',root);if(!action)return;
     const hero=document.createElement('section');hero.className='zs-product';hero.dataset.zsProduct='';
     const picture=document.createElement('div');picture.className='zs-product-art';
-    picture.innerHTML=M.art[p.id]?art(M.art[p.id]):`<img src="${E(pluginCoverSource(p))}" alt="${E(p.name)}">`;
+    picture.innerHTML=M.art[p.id]?art(M.art[p.id]):`<img data-plugin-cover data-cover-category="${E(p.category)}" src="${E(pluginCoverSource(p))}" alt="${E(p.name)}" loading="lazy" decoding="async">`;
     const summary=document.createElement('div');summary.className='zs-product-summary';summary.append(heading,action);hero.append(picture,summary);
     root.insertBefore(hero,layout);
     // Settings/queue panels and all original data-* controls retain their DOM and listeners.
@@ -239,7 +276,11 @@
   function installRouting() {
     const host=setView;
     setView=function(value,updateHash=true){
-      const r=M.route(value), oldScope=session();if(window.ZSCabinetFidelity?.closeModal()===false)return;activeRoute=r.view;R.route=r.view;R.sub=r.sub;
+      const requested = M.route(value);
+      const deniedAdmin = requested.view === 'admin' && authState.user &&
+        (typeof adminAllowed !== 'function' || !adminAllowed());
+      const r = deniedAdmin ? M.route('dashboard') : requested;
+      const oldScope=session();if(window.ZSCabinetFidelity?.closeModal()===false)return;activeRoute=r.view;R.route=r.view;R.sub=r.sub;
       let result;
       if(updateHash)history.replaceState(null,'','#'+r.view+(r.sub?'/'+r.sub:'')+(r.search?'?'+r.search:''));
       if(virtual.has(r.view)){
@@ -289,6 +330,7 @@
     document.addEventListener('click',e=>{
       if(e.target.closest('[data-zs-proxy-buy]')){if(typeof proxyShopOpen==='function')void proxyShopOpen();return;}
       const route=e.target.closest('[data-zs-route]');if(route){e.preventDefault();setView(route.dataset.zsRoute);return;}
+      if(e.target.closest('[data-zs-profile-expand]')){profileMenuExpanded=!profileMenuExpanded;syncNav();return;}
       const collapse=e.target.closest('[data-zs-collapse]');if(collapse){document.body.classList.toggle('zs-nav-collapsed');try{localStorage.setItem('zs-cabinet-nav-collapsed',document.body.classList.contains('zs-nav-collapsed')?'1':'0');}catch{}syncNav();return;}
       if(e.target.closest('[data-zs-editor]')){const d=$('[data-zs-profile-editor]');if(d){d.open=true;d.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});$('input',d)?.focus({preventScroll:true});}}
       const scroll=e.target.closest('[data-zs-scroll]');if(scroll)document.getElementById(scroll.dataset.zsScroll)?.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});

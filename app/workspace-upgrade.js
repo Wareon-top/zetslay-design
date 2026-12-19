@@ -1,6 +1,9 @@
 /* Workspace composition over existing modules; no purchase or marketplace write on navigation. */
 function workspaceAnalytics(content,period='month',currency='',now=Date.now()){
- const model=buildOverview(content,currency,{period,now});const products=new Map(),hours=Array(24).fill(0);
+ return workspaceSalesBreakdown(buildOverview(content,currency,{period,now}));
+}
+function workspaceSalesBreakdown(model){
+ const products=new Map(),hours=Array(24).fill(0);
  for(const order of model.moneyOrders){const name=order.product||'Товар FunPay';const p=products.get(name)||{name,totalMinor:0,count:0};const sum=p.totalMinor+order.amount;if(Number.isSafeInteger(sum)){p.totalMinor=sum;p.count++;products.set(name,p);}if(order.date!==null)hours[new Date(order.date+3*3600000).getUTCHours()]++;}
  const buyers=new Set(model.orders.map(o=>o.buyer).filter(n=>n&&n!=='Покупатель FunPay'));
  return {model,products:[...products.values()].sort((a,b)=>b.totalMinor-a.totalMinor).slice(0,8),hours,buyers:buyers.size||null,cancelled:model.orders.filter(o=>o.status==='cancelled').length};
@@ -109,7 +112,7 @@ function createWorkspaceEventFeed({ui,scope,request,changed,timeoutMs=15000}){
   if(ui.data?.unread)tasks.push({title:`Новых событий: ${ui.data.unread}`,note:'Сообщения, заказы и ответы поддержки в одной ленте.',target:'events',symbol:'bell'});
   if(ui.data?.attention)tasks.push({title:`Требуют внимания: ${ui.data.attention}`,note:'Проверьте заказы и результаты автоматизации.',target:'attention',symbol:'help'});
   if(connected&&state.storeContent?.observedAt&&Date.now()-Date.parse(state.storeContent.observedAt)>10*60000)tasks.push({title:'Данные магазина давно не обновлялись',note:'Откройте подключение и проверьте состояние синхронизации.',target:'connect',symbol:'clock'});
-  root.innerHTML=`<div class="ws-section-title"><h2>Сейчас в работе</h2><button type="button" data-ws-task="events">Все события →</button></div>${tasks.length?`<div class="ws-task-grid">${tasks.slice(0,3).map(t=>`<button class="ws-task" type="button" data-ws-task="${t.target}">${icon(t.symbol)}<span><strong>${safe(t.title)}</strong><small>${safe(t.note)}</small></span></button>`).join('')}</div>`:`<div class="ws-attention-empty">${icon('check')}<span>${ui.error?'История событий временно недоступна. Обновите центр событий.':ui.data?'По полученным событиям срочных задач нет.':'Проверяем состояние событий…'}</span></div>`}`;
+  root.innerHTML=`<div class="ws-section-title"><h2>Сейчас в работе</h2><button type="button" data-ws-task="events">Все события →</button></div>${tasks.length?`<div class="ws-task-grid">${tasks.slice(0,3).map(t=>`<button class="ws-task" type="button" data-ws-task="${t.target}">${icon(t.symbol)}<span><strong>${safe(t.title)}</strong><small>${safe(t.note)}</small></span></button>`).join('')}</div>`:`<div class="ws-attention-empty">${icon(ui.error?'help':ui.data?'check':'clock')}<span>${ui.error?'История событий временно недоступна. Обновите центр событий.':ui.data?'Срочных задач нет':'Проверяем состояние событий…'}</span></div>`}`;
  }
  function composeDashboard(){if(ui.scope!==scope()){reset();if(scope())queueMicrotask(()=>void load());}const root=document.querySelector('[data-overview]'),grid=root?.querySelector('.overview-grid');if(!root||!grid)return;
   root.dataset.wsConnected=String(selectedStore()?.status==='connected_read_only');const name=document.querySelector('[data-selected-store-name]');if(name&&selectedStore())name.textContent=state.storeContent?.profile?.displayName||selectedStore().displayName||'Магазин FunPay';const connection=document.querySelector('.topbar [data-open-connect]');if(connection)connection.innerHTML=icon('shield')+(selectedStore()?.status==='connected_read_only'?'Подключение':'Подключить FunPay');
@@ -118,7 +121,7 @@ function createWorkspaceEventFeed({ui,scope,request,changed,timeoutMs=15000}){
   let tasks=root.querySelector('[data-ws-tasks]');if(!tasks){tasks=document.createElement('section');tasks.className='ws-attention';tasks.dataset.wsTasks='';tasks.setAttribute('aria-label','Задачи магазина');root.querySelector('.overview-heading').after(tasks);}
   let resources=root.querySelector('[data-ws-resources]');if(!resources){resources=document.createElement('div');resources.className='ws-resources';resources.dataset.wsResources='';grid.after(resources);}
   for(const banner of root.querySelectorAll('[data-video-guide="dashboard"],[data-proxy-invite]'))if(banner.parentNode!==resources)resources.append(banner);
-  const metricModel=buildOverview(state.storeContent,overviewState.currency,{period:overviewState.period});if(metricModel.loaded){const salesNote=root.querySelector('[data-overview-sales-note]'),ordersNote=root.querySelector('[data-overview-orders-note]'),averageNote=root.querySelector('[data-overview-average-note]');if(salesNote)salesNote.textContent=metricModel.moneyOrders.length+' '+workspaceOrderWord(metricModel.moneyOrders.length)+' · '+metricModel.currency+' · до комиссий';if(ordersNote&&!metricModel.periodUnavailable)ordersNote.textContent=metricModel.salesCount+' с оплатой · возвратов: '+metricModel.refundedCount;if(averageNote)averageNote.textContent='Заказов в расчёте: '+metricModel.moneyOrders.length+' · без возвратов';}
+
   // Learning and subscription gates keep their own access logic and are not removed.
   for(const strong of grid.querySelectorAll('.overview-stat>strong'))strong.classList.toggle('ws-empty-stat',strong.textContent==='—');renderTasks();
  }
@@ -142,7 +145,14 @@ function createWorkspaceEventFeed({ui,scope,request,changed,timeoutMs=15000}){
   composeDashboard();if(['events','analytics'].includes(location.hash.slice(1)))setView(location.hash.slice(1),false);else if(scope())void load();
  }
  function goToEvent(e){if(e.storeId&&selectedStore()?.id&&e.storeId!==selectedStore().id){showToast('Событие относится к другому подключению FunPay. Выберите нужный магазин.','error');return;}const target=workspaceEventTarget(e);if(target==='proxy-shop'){void proxyShopOpen();return;}setView(target);if(e.kind==='messages'&&typeof selectMessagesThread==='function'){selectMessagesThread(e.entity);if(typeof messagesPageState!=='undefined'&&messagesPageState.selectedId!==e.entity)showToast('Переписка пока не загружена. Обновите список диалогов.','error');}if(e.kind==='orders'&&typeof ordersPageState!=='undefined'){renderOrderWorkspace();Object.assign(ordersPageState,{detailId:e.entity,query:'',status:'all',period:'all',currency:'all'});renderOrderWorkspace();const dialog=document.querySelector('[data-order-dialog]');if(dialog&&ordersPageState.detailId&&!dialog.open)dialog.showModal();else if(!ordersPageState.detailId)showToast('Заказ пока не найден в загруженной истории. Обновите список заказов.','error');}if(e.kind==='support'&&typeof supportOpen==='function')void supportOpen('user',e.entity);}
- document.addEventListener('click',e=>{const b=e.target.closest?.('[data-ws-event],[data-ws-filter],[data-ws-category],[data-ws-reset],[data-ws-clear],[data-ws-mark],[data-ws-read-all],[data-ws-refresh],[data-ws-back],[data-ws-open],[data-ws-page],[data-ws-task],[data-ws-period]');if(!b||b.disabled)return;
+ document.addEventListener('click',e=>{const b=e.target.closest?.('[data-ws-event],[data-ws-filter],[data-ws-category],[data-ws-reset],[data-ws-clear],[data-ws-mark],[data-ws-read-all],[data-ws-refresh],[data-ws-back],[data-ws-open],[data-home-analytics],[data-home-order],[data-ws-page],[data-ws-task],[data-ws-period]');if(!b||b.disabled)return;
+  if(b.hasAttribute('data-home-analytics')){
+   ui.analyticsPeriod=overviewState.period;
+   ui.analyticsCurrency=overviewState.currency;
+   setView('analytics');
+   return;
+  }
+  if(b.hasAttribute('data-home-order')){goToEvent({kind:'orders',entity:b.dataset.homeOrder,storeId:b.dataset.homeStore});return;}
   if(b.hasAttribute('data-ws-event')){openEvent(b.dataset.wsEvent,{focus:window.innerWidth<=900});return;}
   if(b.hasAttribute('data-ws-back')){const id=ui.selected;ui.selected='';ui.selectedEvent=null;renderEvents();document.querySelector(`[data-ws-event="${id}"]`)?.focus({preventScroll:true});return;}
   if(b.hasAttribute('data-ws-open')){const item=visibleEvents().find(r=>r.id===b.dataset.wsOpen)||(ui.selectedEvent?.id===b.dataset.wsOpen?ui.selectedEvent:null);if(item)goToEvent(item);return;}

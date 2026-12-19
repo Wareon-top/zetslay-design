@@ -21,13 +21,22 @@ function pluginPurchaseOptionsMarkup(plugin) {
     return `<div class="plugin-purchase-options" aria-label="Доступ к Auto GIFT">
       <section class="plugin-purchase-option">
         <h2>Бесплатно</h2>
-        <p>Auto GIFT доступен с активного тарифа «Старт». Подарки оплачиваются Stars с баланса вашего Telegram-бота.</p>
+        <p>Auto GIFT доступен с активного тарифа «Старт». Баланс Stars и отправитель настраиваются после установки.</p>
         <a class="button button--ghost button--wide" href="#billing">Посмотреть тарифы</a>
       </section>
     </div>`;
   }
   const starsRelay = plugin.id === 'zetslay.stars-relay';
   const owned = typeof authState !== 'undefined' && authState.workspace?.pluginLicenses?.includes(plugin.id) === true;
+  if(!owned&&model.available&&globalThis.zsGeminiOffer?.active(plugin.id)){
+    const offer=globalThis.zsGeminiOffer;
+    return `<div class="plugin-purchase-options"><section class="plugin-purchase-option zs-gm-offer">
+      <span class="plugin-page-eyebrow">До конца акции</span>
+      <h2>Бесплатно на всех тарифах</h2>${offer.clock()}
+      <p>До ${offer.until} плагин доступен с любой активной подпиской. Товары оплачиваются отдельно.</p>
+      <p>После акции — с тарифа «Рост» или с бессрочной лицензией за 49 ₽. Автосписания за плагин нет.</p>
+      </section></div>`;
+  }
   if (owned) {
     const accessBlocked = typeof subscriptionPluginAllowed === 'function' && !subscriptionPluginAllowed(plugin.id);
     const accessNote = starsRelay ? 'Для работы с купленной лицензией нужен действующий платный тариф ZetSlay. Подойдёт любой.'

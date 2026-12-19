@@ -62,6 +62,12 @@
 .connect-modal--guided .connection-checks > span:last-child { border-bottom:0; }
 .connect-modal--guided .connection-checks b { max-width:60%; color:#e0e0e5; text-align:right; font-weight:500; overflow-wrap:anywhere; }
 .connect-modal--guided .connect-helper { justify-content:flex-start; gap:10px 16px; font-size:12px; }
+.connect-modal--guided .connection-bot-help {
+  display:grid; gap:5px; margin:12px 0; padding:0; text-align:left;
+  color:var(--connection-muted); line-height:1.55; overflow-wrap:anywhere;
+}
+.connect-modal--guided .connection-bot-help a { justify-self:start; font-weight:600; padding:5px 0; }
+.connect-modal--guided .connection-form small { overflow-wrap:anywhere; }
 .connect-modal--guided .connect-helper button,.connect-modal--guided .connect-helper a { color:#e1e1e6; text-underline-offset:4px; }
 .connect-modal--guided .connection-store-badge { display:flex; align-items:center; gap:12px; width:100%; margin-top:18px; padding:16px; border:1px solid var(--connection-line); border-radius:10px; background:#191a1e; text-align:left; }
 .connect-modal--guided .connection-store-badge .store-logo { display:grid; place-items:center; flex-shrink:0; width:36px; height:36px; border:1px solid #484a54; border-radius:10px; background:#25272d; color:#e2e3e8; font-size:12px; }
@@ -115,3 +121,16 @@
 }
 @media(max-height:700px) { .connection-visual { display:none; } }
 @media(prefers-reduced-motion:reduce) { .connect-modal--guided,.connect-modal--guided * { animation:none !important; transition:none !important; scroll-behavior:auto !important; } }
+
+/* Leave the input and the active control in view on short phones. */
+@media(max-width:600px) and (max-height:750px) {
+  .zs-production .connect-modal.connect-modal--guided header { padding-block:10px 4px; }
+  .zs-production .connect-modal.connect-modal--guided header h2 { font-size:17px; }
+  .connect-modal--guided [data-connection-mode] { display:none; }
+  .zs-production .connect-modal.connect-modal--guided .connection-visual { display:none; }
+  .zs-production .connect-modal.connect-modal--guided .connect-progress { padding-block:9px 5px; }
+  .zs-production .connect-modal.connect-modal--guided .connect-modal__body { padding-top:7px; }
+  .zs-production .connect-modal.connect-modal--guided footer { padding-block:9px; gap:5px; }
+  .zs-production .connect-modal.connect-modal--guided .connection-bot-help { margin-top:8px; gap:4px; }
+  .zs-production .connect-modal.connect-modal--guided .connection-form { margin-top:10px; }
+}

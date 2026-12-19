@@ -1,15 +1,19 @@
 const adminUi = { token:'', generation:0, revision:0, supportLink:'', tab:'overview', overview:null, list:null, detail:null, busy:false, error:'', filters:{query:'',access:'all',plan:'all',connection:'all',sync:'all',offset:0} };
 function adminAllowed() { return Boolean(authState.token && authState.user?.telegramUserId === '5062414502'); }
+function showAdminNavigation(allowed) {
+  document.querySelectorAll('[data-admin-nav], [data-zs-admin-group]').forEach(item => { item.hidden = !allowed; });
+}
 function adminReset() {
   if(typeof adminFinanceReset==='function')adminFinanceReset();
   if(typeof supportReset==='function')supportReset('admin');
   adminUi.revision++; Object.assign(adminUi,{token:'',generation:0,overview:null,list:null,detail:null,busy:false,error:'',supportLink:'',tab:'overview',filters:{query:'',access:'all',plan:'all',connection:'all',sync:'all',offset:0}});
   const root=document.querySelector('[data-admin-root]'); if(root)root.innerHTML='';
-  document.querySelectorAll('[data-admin-nav]').forEach(n=>n.hidden=true);
+  showAdminNavigation(false);
 }
 function adminAccess() {
-  document.querySelectorAll('[data-admin-nav]').forEach(n=>n.hidden=!adminAllowed());
-  if(!adminAllowed()) { adminReset(); if(location.hash==='#admin')setView('dashboard'); }
+  const allowed = adminAllowed();
+  showAdminNavigation(allowed);
+  if(!allowed) { adminReset(); if(location.hash==='#admin')setView('dashboard'); }
 }
 const adminPlanName = id => ({start:'Старт',growth:'Рост',pro:'Профи',maximum:'Максимум',pro_demo:'Демо',trial_3d:'Пробный · 3 дня'})[id] || id || 'Без тарифа';
 const adminLabel = value => ({connected_read_only:'Подключён',not_connected:'Не подключён',attention:'Требует внимания',blocked:'Остановлен',ok:'В порядке',partial:'Ошибка отдельного плагина',retrying:'Повторная попытка',not_observed:'Нет данных',disabled:'Отключена'})[value] || value || '—';

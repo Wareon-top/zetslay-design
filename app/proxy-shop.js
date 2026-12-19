@@ -11,7 +11,7 @@ function proxyShopReset(){if(typeof document!=='undefined')proxyShopClose(false)
 function proxyShopCurrent(scope,epoch){return scope===proxyShopScope()&&epoch===proxyShopUi.epoch;}
 function proxyShopResources(data){return [data?.current,...(data?.candidates||[])].filter(r=>r?.supplier==='steelproxy'&&r.state!=='retired');}
 function proxyShopRender(){if(typeof managedProxyRender==='function')managedProxyRender();}
-const proxyShopDialog={node:null,opener:null};
+const proxyShopDialog={node:null,opener:null,wizardScope:null};
 const proxyShopGlobeIcon=()=>'<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="23"/><ellipse cx="32" cy="32" rx="10" ry="23"/><path d="M9 32h46M14 18h36M14 46h36"/></svg>';
 function proxyShopInviteMarkup(place='dashboard'){
  const guide=place==='guide';
@@ -76,8 +76,12 @@ function renderProxyShopModal(){
 function proxyShopClose(restore=true){
  const dialog=proxyShopDialog.node;proxyShopDialog.node=null;if(!dialog)return;
  if(dialog.open)dialog.close();dialog.remove();
- if(restore&&proxyShopScope()&&proxyShopDialog.opener?.isConnected)proxyShopDialog.opener.focus({preventScroll:true});
+ const opener=proxyShopDialog.opener,wizardScope=proxyShopDialog.wizardScope;
  proxyShopDialog.opener=null;
+ proxyShopDialog.wizardScope=null;
+ if(!restore||!proxyShopScope())return;
+ if(wizardScope===proxyShopScope()&&typeof setModal==='function')setModal(true);
+ else if(!wizardScope&&opener?.isConnected)opener.focus({preventScroll:true});
 }
 async function proxyShopPrepareQuote(){
  const ui=proxyShopUi,data=typeof managedProxyUi!=='undefined'?managedProxyUi.data:null;
@@ -92,6 +96,7 @@ async function proxyShopOpen(opener){
  if(!proxyShopScope())return;
  if(proxyShopDialog.node?.open)return;
  proxyShopDialog.opener=opener||document.activeElement;
+ proxyShopDialog.wizardScope=proxyShopDialog.opener?.closest?.('.connect-modal')?proxyShopScope():null;
  if(typeof setModal==='function')setModal(false);
  const ui=proxyShopUi,data=managedProxyUi.data;
  if(!ui.busy&&!ui.unknown){ui.modalOpId='';ui.kind=data?.current?.supplier==='steelproxy'?'renew':'issue';ui.quote=null;ui.request=null;}

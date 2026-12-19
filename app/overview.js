@@ -1,5 +1,5 @@
 /* ZetSlay overview: derived only from the existing read-only content snapshot. */
-const overviewState = { period: 'day', currency: '', mode: 'days', busy: false, error: '', snapshot: null, chartWidth: 1000, observer: null };
+const overviewState = { period: 'day', currency: '', mode: 'days', manualMode: false, busy: false, error: '', snapshot: null, chartWidth: 1000, observer: null };
 const OVERVIEW_STATUSES = Object.freeze({
   paid: { label: 'Оплачен', color: 'var(--yellow)' },
   processing: { label: 'В работе', color: 'var(--violet)' },
@@ -88,34 +88,122 @@ function buildOverview(content, preferredCurrency = '', options = {}) {
   };
 }
 
+function overviewHours(model) {
+  const hours = new Map();
+  for (const order of model.moneyOrders) {
+    const hour = Math.floor((order.date - model.range.start) / 3600000);
+    const row = hours.get(hour) || { hour, label: `${overviewDayKey(order.date)} ${String(hour).padStart(2, '0')}:00`, amount: 0, count: 0 };
+    row.amount += order.amount;
+    row.count++;
+    hours.set(hour, row);
+  }
+  return [...hours.values()].sort((a, b) => a.hour - b.hour);
+}
+
+function overviewProductsMarkup(model) {
+  const products = model.loaded && model.totalMinor != null && typeof workspaceSalesBreakdown === 'function'
+    ? workspaceSalesBreakdown(model).products.slice(0, 4) : [];
+  if (!products.length) return '<li class="home-no-products">Здесь появятся товары с продажами за выбранный период.</li>';
+  return products.map(item => {
+    const share = model.totalMinor ? item.totalMinor / model.totalMinor * 100 : 0;
+    return `<li><div><span title="${overviewEscape(item.name)}">${overviewEscape(item.name)}</span><b>${overviewEscape(overviewMoney(item.totalMinor, model.currency))}</b></div>
+      <div><span class="home-share"><i style="width:${share}%"></i></span><small>${item.count} ${workspaceOrderWord(item.count)} · ${model.totalMinor ? overviewPercent(share) : '—'}</small></div></li>`;
+  }).join('');
+}
+
 function overviewChartMarkup(model, mode, availableWidth = 1000) {
   if (model.loaded && model.periodUnavailable) return { rows:[], html:'<div class="overview-empty"><strong>Недостаточно данных о датах</strong><p>Заказы без даты не включены в период. Выберите «Все данные», чтобы посмотреть их суммы.</p></div>' };
-  const dated = mode === 'days' && model.dated;
-  const rows = dated ? model.days : model.moneyOrders.map((order, index) => ({ label: order.id, amount: order.amount, count: 1, index: index + 1 }));
-  if (!model.loaded || !rows.length || model.totalMinor == null) return { rows: [], html: `<div class="overview-empty"><span class="overview-icon overview-icon--amber"><svg><use href="#i-chart"/></svg></span><strong>${!model.loaded ? 'Начните с подключения магазина' : model.totalMinor == null ? 'Недостаточно данных о суммах' : 'Продаж пока нет'}</strong><p>${!model.loaded ? 'После синхронизации здесь появятся ваши продажи.' : 'Нужны заказы с суммой, валютой и статусом оплаты.'}</p></div>` };
-  const width = Math.max(260, Math.min(1000, availableWidth)), height = width < 500 ? 210 : 254, left = width < 500 ? 54 : 78, right = 20, top = 20, bottom = 38;
-  const plotWidth = width - left - right, base = height - bottom, plotHeight = base - top;
-  const max = Math.max(...rows.map(row => row.amount), 100);
-  const y = amount => base - amount / max * plotHeight;
-  const axisValue = value => new Intl.NumberFormat('ru-RU', { notation: 'compact', maximumFractionDigits: 1 }).format(value / 100);
-  const labelCount = Math.min(rows.length, width < 600 ? 4 : 6);
-  const labels = new Set(Array.from({ length: labelCount }, (_, index) => Math.round(index * (rows.length - 1) / Math.max(labelCount - 1, 1))));
+  const byTime = mode === 'days' && model.dated;
+  const hourly = byTime && model.range.key === 'day';
+  const dated = byTime && !hourly;
+  const rows = hourly ? overviewHours(model) : dated ? model.days : model.moneyOrders.map((order, index) => ({ label: order.id, amount: order.amount, count: 1, index: index + 1 }));
+  if (!model.loaded || !rows.length || model.totalMinor == null) {
+    const title = !model.loaded ? (model.connected ? 'Ожидаем первую синхронизацию' : 'Начните с подключения магазина') : model.totalMinor == null ? 'Нет сумм в выбранной валюте' : 'Продаж пока нет';
+    const hint = !model.loaded ? 'После синхронизации здесь появятся продажи.' : 'Выберите другой период или проверьте заказы.';
+    return { rows: [], html: `<div class="overview-empty"><span class="overview-icon overview-icon--amber"><svg><use href="#i-chart"/></svg></span><strong>${title}</strong><p>${hint}</p></div>` };
+  }
+  const width = Math.max(260, Math.min(1200, availableWidth)), height = width < 500 ? 210 : 232;
+  const left = width < 500 ? 53 : 64, right = 21, top = 14, base = height - 33;
+  const plotWidth = width - left - right;
+  const peak = Math.max(...rows.map(row => row.amount), 100);
+  const step = 10 ** Math.floor(Math.log10(peak / 4));
+  const max = Math.ceil(peak / (4 * step)) * 4 * step;
+  const y = amount => base - amount / max * (base - top);
+  const axis = new Intl.NumberFormat('ru-RU', { notation: 'compact', maximumFractionDigits: 1 });
   const dateSpan = dated && rows.length > 1 ? Date.parse(rows.at(-1).label) - Date.parse(rows[0].label) : 0;
-  const x = index => dateSpan ? left + (Date.parse(rows[index].label) - Date.parse(rows[0].label)) * plotWidth / dateSpan : left + (index + .5) * plotWidth / rows.length;
-  const grid = [0, .5, 1].map(ratio => `<line x1="${left}" x2="${width - right}" y1="${y(max * ratio)}" y2="${y(max * ratio)}" class="overview-chart-grid"/><text x="${left - 14}" y="${y(max * ratio) + 4}" text-anchor="end">${axisValue(max * ratio)}</text>`).join('');
-  const dates = [...labels].map(index => `<text x="${x(index)}" y="${height - 10}" text-anchor="middle">${dated ? overviewEscape(rows[index].label.slice(8) + '.' + rows[index].label.slice(5, 7)) : rows[index].index}</text>`).join('');
-  const describe = row => `${dated ? row.label : row.label}: ${overviewMoney(row.amount, model.currency)}${dated ? ` · заказов: ${row.count}` : ''}`;
+  const slots = hourly ? Math.max(1, Math.floor((model.range.end - model.range.start) / 3600000) + 1) : rows.length;
+  const x = index => dateSpan ? left + (Date.parse(rows[index].label) - Date.parse(rows[0].label)) * plotWidth / dateSpan
+    : left + ((hourly ? rows[index].hour : index) + .5) * plotWidth / slots;
+  const grid = [0, .25, .5, .75, 1].map(ratio => `<line x1="${left}" x2="${width - right}" y1="${y(max * ratio)}" y2="${y(max * ratio)}" class="overview-chart-grid"/><text x="${left - 10}" y="${y(max * ratio) + 4}" text-anchor="end">${axis.format(max * ratio / 100)}</text>`).join('');
+  const labels = [];
+  const count = Math.min(rows.length, width < 600 ? 4 : 7);
+  for (let i = 0; i < count; i++) {
+    const index = Math.round(i * (rows.length - 1) / Math.max(count - 1, 1));
+    if (!i || x(index) - x(labels.at(-1)) >= (byTime ? 42 : 23)) labels.push(index);
+  }
+  const dates = labels.map(index => {
+    const row = rows[index];
+    const label = hourly ? row.label.slice(11) : dated ? row.label.slice(8) + '.' + row.label.slice(5, 7) : row.index;
+    return `<text x="${x(index)}" y="${height - 7}" text-anchor="middle">${overviewEscape(label)}</text>`;
+  }).join('');
+  const describe = row => `${row.label} · ${overviewMoney(row.amount, model.currency)}${byTime ? ' · заказов ' + row.count : ''}`;
   let plot;
   if (dated) {
     const consecutive = (row, index) => index > 0 && Date.parse(row.label) - Date.parse(rows[index - 1].label) === 86400000;
     const path = rows.map((row, index) => `${consecutive(row, index) ? 'L' : 'M'}${x(index)},${y(row.amount)}`).join(' ');
     const area = `${path} L${x(rows.length - 1)},${base} L${x(0)},${base} Z`;
-    plot = `${rows.every((row, index) => !index || consecutive(row, index)) ? `<path d="${area}" class="overview-chart-area"/>` : ''}<path d="${path}" class="overview-chart-line"/>` + rows.map((row, index) => `<circle cx="${x(index)}" cy="${y(row.amount)}" r="3.5" class="overview-chart-dot"><title>${overviewEscape(describe(row))}</title></circle>`).join('');
+    plot = `${rows.every((row, index) => !index || consecutive(row, index)) ? `<path d="${area}" class="overview-chart-area"/>` : ''}<path d="${path}" class="overview-chart-line"/>` + rows.map((row, index) => `<circle cx="${x(index)}" cy="${y(row.amount)}" r="4" class="overview-chart-dot"><title>${overviewEscape(describe(row))}</title></circle>`).join('');
   } else {
-    const barWidth = Math.min(34, plotWidth / rows.length * .58);
-    plot = rows.map((row, index) => `<rect x="${x(index) - barWidth / 2}" y="${y(row.amount)}" width="${barWidth}" height="${Math.max(base - y(row.amount), 0)}" rx="${Math.min(4, barWidth / 3)}" class="overview-chart-bar"><title>${overviewEscape(describe(row))}</title></rect>`).join('');
+    const barWidth = Math.min(42, plotWidth / slots * .63);
+    plot = rows.map((row, index) => `<rect x="${x(index) - barWidth / 2}" y="${y(row.amount)}" width="${barWidth}" height="${Math.max(base - y(row.amount), 0)}" rx="${Math.min(5, barWidth / 3)}" class="overview-chart-bar"><title>${overviewEscape(describe(row))}</title></rect>`).join('');
   }
-  return { rows, html: `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${dated ? 'Суммы продаж по датам заказов, МСК' : 'Суммы продаж по заказам в порядке списка FunPay'}; ${overviewEscape(model.currency)}. Точные значения доступны под графиком.">${grid}${plot}${dates}</svg>` };
+  const caption = hourly ? 'Продажи по часам, МСК' : dated ? 'Суммы продаж по датам заказов, МСК' : 'Суммы продаж по заказам в порядке списка FunPay';
+  return { rows, width, x, describe, html: `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${caption}. ${overviewEscape(model.currency)}. Точные значения доступны под графиком.">
+    <defs><linearGradient id="home-amber" x2="0" y2="1"><stop stop-color="#ffac59"/><stop offset="1" stop-color="#ed5d28"/></linearGradient>
+    <linearGradient id="home-fill" x2="0" y2="1"><stop stop-color="#ff8d38" stop-opacity=".32"/><stop offset="1" stop-color="#ff8d38" stop-opacity=".01"/></linearGradient></defs>
+    ${grid}${plot}${dates}</svg><output class="home-tip" hidden></output>` };
+}
+
+function overviewInspectChart(node, chart) {
+  node.innerHTML = chart.html;
+  node.onpointermove = node.onpointerdown = node.onpointerleave = node.onkeydown = node.onblur = null;
+  node.tabIndex = chart.rows.length ? 0 : -1;
+  if (!chart.rows.length || !node.querySelector) return;
+  const tip = node.querySelector('output');
+  const svg = node.querySelector('svg');
+  const points = svg.querySelectorAll('.overview-chart-dot,.overview-chart-bar');
+  let active = -1;
+  function show(index) {
+    points[active]?.classList.remove('is-selected');
+    active = index;
+    tip.hidden = index < 0;
+    if (tip.hidden) return;
+    points[index]?.classList.add('is-selected');
+    tip.textContent = chart.describe(chart.rows[index]);
+    const pos = chart.x(index) / chart.width * svg.clientWidth;
+    tip.style.left = Math.max(0, Math.min(pos - tip.offsetWidth / 2, node.clientWidth - tip.offsetWidth)) + 'px';
+  }
+  node.onpointermove = node.onpointerdown = event => {
+    if (event.type === 'pointerdown') node.focus({preventScroll: true});
+    const box = svg.getBoundingClientRect();
+    const cursor = (event.clientX - box.left) * chart.width / box.width;
+    let low = 0, high = chart.rows.length - 1;
+    while (low < high) {
+      const mid = Math.floor((low + high) / 2);
+      if (chart.x(mid) < cursor) low = mid + 1;
+      else high = mid;
+    }
+    const index = low && cursor < (chart.x(low - 1) + chart.x(low)) / 2 ? low - 1 : low;
+    if (index !== active) show(index);
+  };
+  node.onpointerleave = event => { if (event.pointerType !== 'touch') show(-1); };
+  node.onblur = () => show(-1);
+  node.onkeydown = event => {
+    if (event.key === 'Escape') return show(-1);
+    if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+    event.preventDefault();
+    show(Math.max(0, Math.min(chart.rows.length - 1, active + (event.key === 'ArrowLeft' ? -1 : 1))));
+  };
 }
 
 function renderOverview() {
@@ -136,6 +224,7 @@ function renderOverview() {
   if (coverage) coverage.textContent = model.loaded ? `${model.range.key === 'all' ? 'Все загруженные заказы.' : 'Заказы выбраны по дате создания, по московскому времени.'} ${model.undatedOrders && model.range.key !== 'all' ? `Заказов без достоверной даты: ${model.undatedOrders}. Они не включены в период. ` : ''}${state.storeContent?.orderArchive ? `Накопленная история: ${state.storeContent.orderArchive.total} заказов. ${state.storeContent.orderArchive.truncated ? 'Показаны последние 5000. ' : ''}Статусы обновляются при повторном чтении заказа. История до подключения может быть неполной.` : 'Расчёт по загруженным данным FunPay; полная история может быть недоступна.'}` : 'Данные появятся после синхронизации магазина.';
   overviewState.currency = model.currency;
   if (!model.dated) overviewState.mode = 'orders';
+  else if (!overviewState.manualMode) overviewState.mode = 'days';
   const setText = (name, value) => { const node = root.querySelector(`[data-overview-${name}]`); if (node) node.textContent = value; };
   const connected = selectedStore()?.status === 'connected_read_only';
   const connect = root.querySelector('[data-overview-connect]');
@@ -155,10 +244,10 @@ function renderOverview() {
   setText('orders', measurable ? String(model.count) : '—');
   setText('average', model.loaded ? overviewMoney(model.averageMinor, model.currency) : '—');
   setText('dialogs', model.loaded && model.dialogs != null ? String(model.dialogs) : '—');
-  setText('dialogs-note', model.range.key === 'all' ? 'В синхронизированных сообщениях' : model.dialogs == null ? 'Нет достоверных дат сообщений' : `Диалоги с сообщениями за период${model.undatedMessages ? ' · часть сообщений без дат' : ''}`);
-  setText('sales-note', model.loaded ? `${model.moneyOrders.length} заказов · ${model.currency} · до комиссий` : 'После синхронизации магазина');
-  setText('orders-note', measurable ? `${model.salesCount} с оплатой · ${model.refundedCount} возвратов` : model.periodUnavailable ? 'Нет достоверных дат для периода' : 'В текущем снимке FunPay');
-  setText('average-note', model.loaded ? `По ${model.moneyOrders.length} заказам · без возвратов` : 'Без возвращённых заказов');
+  setText('dialogs-note', !model.loaded ? 'После синхронизации' : model.dialogs == null ? 'Нет дат сообщений' : model.undatedMessages && model.range.key !== 'all' ? 'Часть сообщений без дат' : 'С сообщениями за период');
+  setText('sales-note', model.loaded ? `${model.currency} · до комиссий` : 'После синхронизации');
+  setText('orders-note', measurable ? `С оплатой ${model.salesCount} · возвраты ${model.refundedCount}` : model.periodUnavailable ? 'Нет точных дат' : 'Все статусы');
+  setText('average-note', model.loaded ? `Без возвратов · ${model.currency}` : 'Без возвратов');
   const currency = root.querySelector('[data-overview-currency]');
   if (currency) {
     currency.innerHTML = model.currencies.map(code => `<option value="${code}">${code}</option>`).join('');
@@ -181,21 +270,32 @@ function renderOverview() {
     });
     overviewState.observer.observe(chartNode);
   }
-  const chart = overviewChartMarkup(model, overviewState.mode, overviewState.chartWidth);
-  if (chartNode) chartNode.innerHTML = chart.html;
-  setText('chart-subtitle', overviewState.mode === 'days' ? `Суммы по датам заказов · ${model.currency} · МСК` : `Суммы заказов · ${model.currency} · без возвратов`);
+  const chart = overviewChartMarkup({ ...model, connected }, overviewState.mode, overviewState.chartWidth);
+  const byHour = model.range.key === 'day';
+  const dateWarning = root.querySelector('[data-overview-date-warning]');
+  if (dateWarning) {
+    dateWarning.hidden = !model.loaded || !model.undatedOrders || model.range.key === 'all';
+    dateWarning.textContent = dateWarning.hidden ? '' : `Без точной даты — ${model.undatedOrders}. Эти заказы видны в периоде «Все данные».`;
+  }
+  const timeMode = root.querySelector('[data-overview-mode="days"]');
+  if (timeMode) timeMode.textContent = byHour ? 'По часам' : 'По дням';
+  const products = root.querySelector('[data-overview-products]');
+  if (products) products.innerHTML = overviewProductsMarkup(model);
+  setText('products-label', `По сумме продаж · ${model.currency}`);
+  if (chartNode) overviewInspectChart(chartNode, chart);
+  setText('chart-subtitle', overviewState.mode === 'days' ? `${model.currency} · по времени заказа, МСК` : `${model.currency} · без возвратов`);
   const partial = model.salesCount - model.moneyOrders.length;
-  const note = overviewState.mode === 'days' ? 'Только дни с заказами в снимке. Дата заказа может отличаться от даты оплаты.' : 'Порядок списка FunPay, без временной шкалы.';
-  setText('chart-note', model.loaded ? `${note}${partial ? ` Ещё ${partial} заказов: другая валюта или нет суммы.` : ''}` : 'График появится после синхронизации.');
+  const note = overviewState.mode === 'days' ? (byHour ? 'Часы с продажами по данным FunPay.' : 'Только дни с продажами по данным FunPay.') : 'Порядок списка FunPay, без временной шкалы.';
+  setText('chart-note', model.loaded ? `${note}${partial ? ` Другая валюта или нет суммы у ${partial} из ${model.salesCount}.` : ''}` : 'График появится после синхронизации.');
   const chartData = root.querySelector('[data-overview-chart-data]');
   if (chartData) chartData.hidden = !chart.rows.length;
   const table = root.querySelector('[data-overview-chart-table]');
-  if (table) table.innerHTML = chart.rows.length ? `<table><caption>Продажи из снимка · ${overviewEscape(model.currency)}</caption><thead><tr><th scope="col">${overviewState.mode === 'days' ? 'Дата (МСК)' : 'Заказ'}</th><th scope="col">Сумма до комиссий</th></tr></thead><tbody>${chart.rows.map(row => `<tr><td>${overviewEscape(row.label)}</td><td>${overviewEscape(overviewMoney(row.amount, model.currency))}</td></tr>`).join('')}</tbody></table>` : '';
+  if (table) table.innerHTML = chart.rows.length ? `<table><caption>Продажи из снимка · ${overviewEscape(model.currency)}</caption><thead><tr><th scope="col">${overviewState.mode === 'days' ? (byHour ? 'Дата и час (МСК)' : 'Дата (МСК)') : 'Заказ'}</th><th scope="col">Сумма до комиссий</th></tr></thead><tbody>${chart.rows.map(row => `<tr><td>${overviewEscape(row.label)}</td><td>${overviewEscape(overviewMoney(row.amount, model.currency))}</td></tr>`).join('')}</tbody></table>` : '';
   setText('refund-rate', measurable ? overviewPercent(model.refundRate) : '—');
   setText('refund-count', measurable ? `${model.refundedCount} из ${model.count} заказов` : 'Нет данных');
   setText('refund-amount', model.loaded ? overviewMoney(model.refundMinor, model.currency) : '—');
   setText('refund-currency', model.currency);
-  setText('refund-note', model.loaded ? model.unknownCount ? `У ${model.unknownCount} заказов нет известного статуса — доля возвратов не рассчитана.` : `Учтены статусы заказов. Сумма: ${model.moneyRefundCount} возвратов в ${model.currency}.` : 'Статусы появятся после синхронизации.');
+  setText('refund-note', model.loaded ? model.unknownCount ? `У ${model.unknownCount} заказов нет известного статуса — доля возвратов не рассчитана.` : `В сумме учтено возвратов в ${model.currency} — ${model.moneyRefundCount}.` : 'Статусы появятся после синхронизации.');
   const track = root.querySelector('[data-overview-refund-track]');
   if (track) track.innerHTML = model.loaded && model.refundRate != null ? `<i style="width:${model.refundRate}%"></i>` : '';
   const donut = root.querySelector('[data-overview-donut]');
@@ -207,6 +307,7 @@ function renderOverview() {
     offset += size;
     return element;
   }).join('');
+  setText('donut-unit', measurable && typeof workspaceOrderWord === 'function' ? workspaceOrderWord(model.count) : 'заказов');
   setText('donut-total', measurable ? String(model.count) : '—');
   const legend = root.querySelector('[data-overview-legend]');
   if (legend) legend.innerHTML = model.loaded && model.statuses.length ? model.statuses.map(item => `<div><span><i style="background:${item.color}"></i>${item.label}</span><b>${item.count}</b><small>${overviewPercent(item.count / model.count * 100)}</small></div>`).join('') : '<p class="overview-footnote">Нет синхронизированных заказов</p>';
@@ -214,7 +315,12 @@ function renderOverview() {
   if (orders) orders.innerHTML = model.loaded && model.orders.length ? model.orders.slice(0, 4).map(order => {
     const status = OVERVIEW_STATUSES[order.status];
     const date = order.date != null ? new Date(order.date).toLocaleString('ru-RU', { timeZone:'Europe/Moscow', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Дата не передана';
-    return `<article><span class="dash-list__icon"><svg><use href="#i-bag"/></svg></span><div><strong>${overviewEscape(order.id)} · ${overviewEscape(order.product)}</strong><small>${overviewEscape(order.buyer)} · ${date}</small></div><span class="table-status" style="color:${status.color}">${status.label}</span><b>${overviewEscape(overviewMoney(order.amount, order.currency))}</b></article>`;
+    return `<button type="button" class="home-order" data-home-order="${overviewEscape(order.id)}" data-home-store="${overviewEscape(selectedStore()?.id)}">
+      <span class="home-buyer" aria-hidden="true">${overviewEscape([...order.buyer.trim()].slice(0, 2).join('').toUpperCase())}</span>
+      <span class="home-order-info"><strong>${overviewEscape(order.product)}</strong><small>${overviewEscape(order.buyer)} · ${overviewEscape(order.id)} · ${date}</small></span>
+      <span class="home-order-status" style="--status:${status.color}">${status.label}</span>
+      <b>${overviewEscape(overviewMoney(order.amount, order.currency))}</b><svg aria-hidden="true"><use href="#i-chevron"/></svg>
+    </button>`;
   }).join('') : `<div class="content-empty">${model.loaded ? model.periodUnavailable ? 'Заказы без даты доступны в режиме «Все данные».' : 'В загруженных данных нет заказов за этот период.' : 'Заказы появятся после синхронизации магазина.'}</div>`;
 }
 
@@ -242,9 +348,9 @@ document.addEventListener('click', event => {
   if (typeof state === 'undefined') return;
   if (event.target.closest('[data-overview-refresh]')) { refreshOverview(); return; }
   const period = event.target.closest('[data-overview-period]');
-  if (period && Object.hasOwn(OVERVIEW_PERIODS, period.dataset.overviewPeriod)) { overviewState.period = period.dataset.overviewPeriod; overviewState.mode = 'days'; renderOverview(); return; }
+  if (period && Object.hasOwn(OVERVIEW_PERIODS, period.dataset.overviewPeriod)) { overviewState.manualMode = false; overviewState.period = period.dataset.overviewPeriod; overviewState.mode = 'days'; renderOverview(); return; }
   const mode = event.target.closest('[data-overview-mode]');
-  if (mode && !mode.disabled && ['orders', 'days'].includes(mode.dataset.overviewMode)) { overviewState.mode = mode.dataset.overviewMode; renderOverview(); }
+  if (mode && !mode.disabled && ['orders', 'days'].includes(mode.dataset.overviewMode)) { overviewState.manualMode = true; overviewState.mode = mode.dataset.overviewMode; renderOverview(); }
 });
 document.addEventListener('change', event => {
   if (typeof state === 'undefined') return;

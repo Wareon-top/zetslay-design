@@ -133,15 +133,21 @@ async function managedProxyRun(path,body,admin=false){
 (function installManagedProxy(){
  if(typeof document==='undefined'||typeof renderConnectionWizard!=='function')return;
  const render=renderConnectionWizard;
- renderConnectionWizard=function(...args){const result=render(...args);if(!authState.user||!liveConnectionMode()||connectionStep<3||connectionResetTarget||connectionLoading||connectionLoadFailed)return result;
+ renderConnectionWizard=function(...args){const result=render(...args);if(!authState.user||!liveConnectionMode()||connectionStep!==3||connectionResetTarget||connectionLoading||connectionLoadFailed)return result;
   const body=document.querySelector('.connect-modal__body');if(!body)return result;
   const panel=document.createElement('div');panel.dataset.managedProxy='';body.prepend(panel);
-  const source=document.createElement('div');source.className='mp-source';source.innerHTML=`<button type="button" data-mp-source="managed" aria-pressed="${managedProxyUi.source==='managed'}">Управляемый прокси</button><button type="button" data-mp-source="external" aria-pressed="${managedProxyUi.source==='external'}">Свой прокси</button>`;panel.before(source);
-  const shortcut=document.createElement('div');shortcut.className='ps-wizard-link';shortcut.innerHTML='<button type="button" data-proxy-open>Купить прокси у ZetSlay →</button>';source.after(shortcut);
+  const source=document.createElement('div');source.className='mp-source';source.innerHTML=`<button type="button" data-mp-source="managed" aria-pressed="${managedProxyUi.source==='managed'}">Прокси ZetSlay</button><button type="button" data-mp-source="external" aria-pressed="${managedProxyUi.source==='external'}">У меня есть прокси</button>`;panel.before(source);
+  source.querySelectorAll('button').forEach(button=>{button.disabled=connectionBusy;});
   panel.hidden=managedProxyUi.source==='external';
-  if(connectionStep===3)for(const child of Array.from(body.children))if(child!==source&&child!==panel&&(child.matches('h3,p,.connect-illustration')))child.hidden=managedProxyUi.source==='managed';
+  for(const child of Array.from(body.children))if(child!==source&&child!==panel&&(child.matches('h3,p,.connect-illustration')))child.hidden=managedProxyUi.source==='managed';
   const own=body.querySelector('input[name="proxyUrl"]')?.closest('.connection-form');if(own)own.hidden=managedProxyUi.source!=='external';
-  const next=document.querySelector('[data-connect-next]');if(next&&connectionStep===3&&managedProxyUi.source==='managed'&&!state.onboarding?.funPay?.proxyConfigured){next.disabled=true;next.textContent=managedProxyUi.data?.requests?.some(r=>['pending','assigned'].includes(r.status))?'Ожидаем подключения прокси':'Сначала выберите прокси';}
+  const next=document.querySelector('[data-connect-next]');
+  if(next&&managedProxyUi.source==='managed'&&!state.onboarding?.funPay?.proxyConfigured){
+    const pending=managedProxyUi.data?.requests?.some(r=>['pending','assigned'].includes(r.status));
+    next.disabled=true;
+    next.hidden=!pending;
+    if(pending)next.textContent='Ожидаем подключения прокси';
+  }
   managedProxyRender();if(!managedProxyUi.data&&!managedProxyUi.loading)managedProxyLoad();return result;
  };
  if(typeof renderProfile==='function'){const profile=renderProfile;renderProfile=function(...args){const result=profile(...args),root=document.querySelector('[data-profile]');if(root&&authState.user&&!root.querySelector('[data-managed-proxy]')){const panel=document.createElement('div');panel.dataset.managedProxy='';root.append(panel);managedProxyRender();if(!managedProxyUi.data&&!managedProxyUi.loading)managedProxyLoad();}return result;};}
@@ -149,7 +155,16 @@ async function managedProxyRun(path,body,admin=false){
  if(typeof resetAccountData==='function'){const reset=resetAccountData;resetAccountData=function(...args){managedProxyReset();return reset(...args);};}
  document.addEventListener('click',event=>{
   const b=event.target.closest?.('[data-mp-action],[data-mp-admin],[data-mp-source]');if(!b||b.disabled||!authState.user)return;
-  if(b.dataset.mpSource){managedProxyUi.source=b.dataset.mpSource;renderConnectionWizard();return;}
+  if(b.dataset.mpSource){
+    if(connectionBusy||managedProxyUi.source===b.dataset.mpSource)return;
+    managedProxyUi.source=b.dataset.mpSource;
+    connectionError='';
+    renderConnectionWizard();
+    const modal=document.querySelector('.connect-modal');
+    const target=managedProxyUi.source==='external'&&modal.querySelector('[name="proxyUrl"]');
+    (target||modal.querySelector('[data-mp-source][aria-pressed="true"]'))?.focus({preventScroll:true});
+    return;
+  }
   const admin=Boolean(b.dataset.mpAdmin),action=b.dataset.mpAdmin||b.dataset.mpAction;if(admin&&!adminAllowed())return;
   if(action==='refresh'){managedProxyLoad(admin);return;}
   if(action==='retire'&&!window.confirm('Отозвать прокси? Новые обращения закреплённого магазина остановятся.'))return;

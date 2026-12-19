@@ -39,6 +39,104 @@
     const art=$('.cover__emblem img',cover);
     if(art&&d.emblem){const name=d.emblem.split('/').pop().replace('.webp','');const src=A(name);if(art.getAttribute('src')!==src)art.setAttribute('src',src);}
   }
+  // Reuse the host's session, billing, drawer and logout controls.
+  function setupSidebar(sidebar, foot){
+    const trend=$('[data-view-target="analytics"] svg',sidebar);
+    if(trend)trend.innerHTML='<path d="M4 19V5m0 14h16M8 14l4-5 3 2 5-6"/>';
+    const toggle=$('[data-zs-collapse]',sidebar);
+    if(toggle){
+      put($('.sidebar__top',sidebar),toggle);
+      toggle.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="4"/><path d="M9 4v16m7-11-3 3 3 3"/></svg>';
+    }
+    const access=make('button','nav__access',
+      '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7.5 1.4c.8 5.2 1.6 6 6.7 6.7-5.1.8-5.9 1.6-6.7 6.8C6.7 9.7 5.9 8.9.8 8.1c5.1-.7 5.9-1.5 6.7-6.7Zm9 7.7c.8 5.4 1.6 6.2 6.8 7-5.2.7-6 1.5-6.8 6.9-.8-5.4-1.6-6.2-6.8-6.9 5.2-.8 6-1.6 6.8-7Z"/></svg>'+
+      '<b data-zsf-plan-name></b><small data-zsf-plan-summary></small><span class="zs-plan-action" data-zsf-plan-action></span>');
+    access.type='button';
+    access.dataset.zsfRoute='billing/plans';
+    foot.prepend(access);
+    const account=make('button','zs-account-trigger','<span class="zs-account-initials" aria-hidden="true"></span><span class="zs-account-copy"><b></b><small></small></span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m8 9 4-4 4 4m-8 6 4 4 4-4"/></svg>');
+    account.type='button';
+    foot.append(account);
+    if(!('showPopover' in HTMLElement.prototype)){
+      account.dataset.zsfRoute='profile';
+      return;
+    }
+    const panel=make('div','zs-account-menu');
+    panel.id='zs-sidebar-account';
+    panel.setAttribute('popover','auto');
+    account.setAttribute('popovertarget',panel.id);
+    for(const [route,icon,name] of [['profile','user','Мой профиль'],['telegram','message','Telegram-бот'],['security','shield','Безопасность']]){
+      const link=make('button','',I(icon)+name);
+      link.type='button';
+      link.dataset.zsfRoute=route;
+      panel.append(link);
+    }
+    put(panel,foot.querySelector('[data-account-signout]'));
+    foot.append(panel);
+    const position=()=>{
+      const rect=account.getBoundingClientRect();
+      panel.style.left=Math.max(8,rect.left)+'px';
+      panel.style.bottom=Math.max(8,innerHeight-rect.top+8)+'px';
+      panel.style.width=Math.max(220,rect.width)+'px';
+      panel.style.maxHeight=Math.max(100,rect.top-16)+'px';
+    };
+    panel.addEventListener('beforetoggle',e=>{if(e.newState==='open')position();});
+    const dismiss=()=>{if(panel.matches(':popover-open'))panel.hidePopover();};
+    window.addEventListener('resize',dismiss);
+    document.addEventListener('click',e=>{if(e.target.closest('[data-zsf-route],[data-account-signout],[data-sidebar-close]'))dismiss();},true);
+    document.addEventListener('keydown',e=>{
+      if(e.key==='Escape'&&panel.matches(':popover-open')){
+        e.preventDefault();e.stopPropagation();dismiss();account.focus();
+      }
+    },true);
+    document.addEventListener('focusin',e=>{if(!panel.contains(e.target)&&e.target!==account)dismiss();});
+  }
+
+  const upgradeBenefits={
+    growth:'Копирование лотов и массовая смена цен.',
+    pro:'Ответы ИИ на отзывы и обработка заказов Robux.',
+    maximum:'Аренда аккаунтов Steam и все плагины ZetSlay.'
+  };
+  function sidebarPlan(sidebar, current){
+    const access=$('.nav__access',sidebar);
+    if(!access)return;
+    const plans=window.ZetSlayPricing?.plans||[];
+    const index=plans.findIndex(p=>p.id===current.id);
+    const next=current.active&&index>=0?plans[index+1]:null;
+    const benefit=next&&upgradeBenefits[next.id];
+    const planTitle=planNames[current.id];
+    const title=benefit?'Что даёт «'+next.name+'»?':
+      current.active&&planTitle?(current.id==='trial_3d'?planTitle:'Тариф «'+planTitle+'»'):'Подписка ZetSlay';
+    const until=date(current.expiresAt);
+    const summary=benefit||(current.active?(until?'Действует до '+until:'Подписка активна'):'Выберите тариф для магазина.');
+    const action=benefit?'Улучшить тариф':current.active?'Управлять тарифом':'Выбрать тариф';
+    label($('[data-zsf-plan-name]',access),title);
+    label($('[data-zsf-plan-summary]',access),summary);
+    label($('[data-zsf-plan-action]',access),action);
+    access.title=current.active&&planTitle?planTitle+(until?' · до '+until:''):'Тарифы ZetSlay';
+    access.setAttribute('aria-label',action+(benefit?' · '+next.name+' · '+benefit:' · '+summary));
+  }
+
+  function sidebarIdentity(sidebar, currentPlan){
+    const email=authState.user?.email||'';
+    const name=(typeof profileState!=='undefined'&&profileState.data?.profile?.displayName)||email.split('@')[0]||'Мой профиль';
+    const account=$('.zs-account-trigger',sidebar);
+    if(account){
+      label($('b',account),name);
+      label($('small',account),email||'Telegram-аккаунт');
+      label($('.zs-account-initials',account),accountInitials(name));
+      account.title='Аккаунт · '+(email||name);
+      account.setAttribute('aria-label',account.title);
+    }
+    sidebarPlan(sidebar,currentPlan);
+    const store=$('.workspace-switcher',sidebar);
+    if(store){
+      store.title=$('[data-selected-store-name]',store)?.textContent||'Аккаунт FunPay';
+      store.setAttribute('aria-label','Аккаунт FunPay · '+store.title);
+    }
+  }
+
+  let activeGroup=null,foldActive=false;
   function navigation(){
     const sidebar=$('.sidebar'),nav=$('.sidebar-nav');if(!sidebar||!nav)return;
     sidebar.classList.add('nav');$('.sidebar__top')?.classList.add('nav__head');
@@ -66,15 +164,25 @@
       }
       if(oldAdmin)nav.append(oldAdmin);
       const foot=$('.sidebar__bottom');if(foot){
-        const access=make('button','nav__access',I('card')+'<span class="nav__label"><b data-zsf-plan-name></b><small data-zsf-plan-until></small></span>');access.type='button';access.dataset.zsfRoute='billing/plans';foot.prepend(access);
+        setupSidebar(sidebar,foot);
         const blog=$('[data-blog-link]');if(blog){blog.classList.add('nav__blog');put(foot,blog);}
       }
     }
     const view=R()?.route||state.view,sub=R()?.sub||'',parent=['connection','telegram','security','documents'].includes(view)?'profile':view;
-    for(const n of $$('[data-zsf-sub]')){const id=n.dataset.zsfSub,on=id===parent||openGroups.has(id);show(n,on);$(`[data-zsf-expand="${id}"]`)?.setAttribute('aria-expanded',String(on));}
+    const changed=parent!==activeGroup;
+    if(changed){activeGroup=parent;foldActive=false;}
+    for(const n of $$('[data-zsf-sub]')){const id=n.dataset.zsfSub,on=id===parent?!foldActive:openGroups.has(id);show(n,on);$(`[data-zsf-expand="${id}"]`)?.setAttribute('aria-expanded',String(on));}
     for(const n of $$('[data-zsf-route]',nav))n.setAttribute('aria-current',n.dataset.zsfRoute===(view==='store-tools'?'automation/'+(sub||'scenarios'):view+(sub?'/'+sub:''))?'page':'false');
+    if(changed)requestAnimationFrame(()=>{
+      const active=$('.nav-item.is-active',nav);
+      if(active?.getClientRects().length){
+        const box=active.getBoundingClientRect(),bounds=nav.getBoundingClientRect();
+        if(box.bottom>bounds.bottom)nav.scrollTop+=box.bottom-bounds.bottom+4;
+        if(box.top<bounds.top)nav.scrollTop-=bounds.top-box.top+4;
+      }
+    });
     const p=plan();document.body.dataset.zsfPaid=String(p.active===true&&p.id!=='trial_3d');
-    label($('[data-zsf-plan-name]'),planNames[p.id]||'Доступ к сервису');label($('[data-zsf-plan-until]'),p.active?date(p.expiresAt)?'Доступ до '+date(p.expiresAt):'Доступ активен':'Выбрать тариф');
+    sidebarIdentity(sidebar,p);
     const d=specs[alias[view]||view],tab=d?.tabs?.find(t=>t[0]===sub);
     const pluginId=String(view).startsWith('plugins/')?view.slice(8):'',pluginName=pluginId&&typeof state!=='undefined'?(state.plugins||[]).find(x=>x.id===pluginId)?.name:'';
     const crumb=pluginId?'Автоматизация / Плагины'+(pluginName?' / '+pluginName:''):view==='plugins'?'Автоматизация / Плагины':(d?d.group+' / '+d.title:view==='profile'?'Аккаунт / Профиль':'Аккаунт / '+(viewTitles[view]||view))+(tab?' / '+tab[1]:'');
@@ -87,9 +195,9 @@
       grid.dataset.reference='true';const stats=make('div','cab-stats zsf-overview-stats');grid.before(stats);
       for(const card of $$('.overview-stat',grid)){card.classList.add('cab-stat');$('.overview-stat__label',card)?.classList.add('cab-stat__head');$('.overview-icon',card)?.classList.add('cab-stat__icon');stats.append(card);}
       grid.classList.add('cab-grid','cab-grid--dash');
-      for(const name of ['revenue','structure','orders','finance']){const card=$('.overview-'+name,grid);if(card){card.classList.add('cab-panel');if(['revenue','orders'].includes(name))card.classList.add('span-2');grid.append(card);}}
-      const additional=make('details','zsf-additional cab-panel','<summary>Дополнительные показатели и инструменты</summary>');grid.after(additional);
-      for(const selector of ['.overview-refunds','.overview-actions','.video-guide-banner','.ps-invite']){const node=$(selector,root);if(node)additional.append(node);}
+      for(const name of ['revenue','structure','orders','products','finance','refunds']){const card=$('.overview-'+name,grid);if(card){card.classList.add('cab-panel');if(['revenue','orders'].includes(name))card.classList.add('span-2');grid.append(card);}}
+      const additional=make('details','zsf-additional cab-panel','<summary>Быстрые действия и инструкции</summary>');grid.after(additional);
+      for(const selector of ['.overview-actions','.video-guide-banner','.ps-invite']){const node=$(selector,root);if(node)additional.append(node);}
       const scope=$('.overview-scope',root);if(scope)scope.classList.add('caption');
     }
     $('.overview-period-toolbar',root)?.classList.add('cab-toolbar');$('.overview-periods',root)?.classList.add('chips');
@@ -168,7 +276,7 @@
   }
   function refresh(){
     if(rendering)return;rendering=true;
-    try{document.body.classList.add('zs-reference');auth();if(!authState.user)return;navigation();for(const view of $$('[data-view]'))decorateCover(view);dashboard();billing();panels();profile();catalogue();product();commands();accountLayout();syncModal();}
+    try{document.body.classList.add('zs-reference');auth();if(!authState.user){$('.zs-account-menu:where([popover])')?.hidePopover?.();activeGroup=null;openGroups.clear();return;}navigation();for(const view of $$('[data-view]'))decorateCover(view);dashboard();billing();panels();profile();catalogue();product();commands();accountLayout();syncModal();}
     finally{rendering=false;}
   }
   function profile(){
@@ -374,7 +482,14 @@
     const open=target.dataset.zsfOpen;if(open){event.preventDefault();event.stopImmediatePropagation();openModal(open,target);return;}
     if(target.hasAttribute('data-zsf-close')||target.hasAttribute('data-zsf-discard')){event.preventDefault();event.stopImmediatePropagation();closeModal(target.hasAttribute('data-zsf-discard'));return;}
     if(target.hasAttribute('data-zsf-save')){event.preventDefault();event.stopImmediatePropagation();$('[data-profile-form]',modal?.body||document)?.requestSubmit();syncModal();return;}
-    const expand=target.closest('[data-zsf-expand]');if(expand){event.preventDefault();event.stopImmediatePropagation();const id=expand.dataset.zsfExpand;openGroups.has(id)?openGroups.delete(id):openGroups.add(id);navigation();return;}
+    const expand=target.closest('[data-zsf-expand]');if(expand){event.preventDefault();event.stopImmediatePropagation();const id=expand.dataset.zsfExpand;if(id===activeGroup){foldActive=!foldActive;openGroups.delete(id);}else if(openGroups.has(id))openGroups.delete(id);else openGroups.add(id);navigation();
+      if(expand.getAttribute('aria-expanded')==='true'){
+        const sub=document.getElementById(expand.getAttribute('aria-controls'));
+        const nav=expand.closest('nav'),bounds=nav.getBoundingClientRect();
+        const shift=Math.min(sub.getBoundingClientRect().bottom-bounds.bottom+6,expand.getBoundingClientRect().top-bounds.top-4);
+        if(shift>0)nav.scrollTop+=shift;
+      }
+      return;}
     const tab=target.dataset.zsfProductTab;if(tab){event.preventDefault();event.stopImmediatePropagation();tabsByPlugin.set(R()?.route||'',tab);product();return;}
     const route=target.dataset.zsfRoute;if(route){event.preventDefault();event.stopImmediatePropagation();if(!closeModal())return;setView(route);return;}
     if(target.hasAttribute('data-zs-editor')){event.preventDefault();event.stopImmediatePropagation();openModal('account',target);}

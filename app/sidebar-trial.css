@@ -41,3 +41,22 @@
 @keyframes trial-appear { from { opacity: 0; transform: scale(.95); } to { opacity: 1; transform: scale(1); } }
 @keyframes trial-item { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
 @media (prefers-reduced-motion: reduce) { .sidebar-trial, .sidebar-trial > :not(.sidebar-trial__ribbon) { animation: none; } .sidebar-trial__action { transition: none; } }
+
+/* Native modal keeps the cabinet and its shortcuts out of the focus order. */
+dialog.trial-prep { box-sizing:border-box; margin:auto; width:min(460px,calc(100vw - 24px)); max-height:calc(100dvh - 24px); overflow:auto; padding:clamp(16px,4vw,26px); background:#1d1d1f; border:1px solid #39393b; border-radius:22px; color:#f6f6f7; text-align:left; box-shadow:0 20px 70px #0006; }
+dialog.trial-prep::backdrop { background:#000b; }
+.trial-prep__label { color:#ff9553; font-size:13px; font-weight:600; }
+dialog.trial-prep h2 { margin:6px 0 10px; font-size:clamp(20px,4vw,24px); line-height:1.15; letter-spacing:-.03em; }
+dialog.trial-prep p,.trial-prep li>span { margin:0; color:#bdbdc4; font-size:14px; line-height:1.45; }
+dialog.trial-prep ul { padding:0; margin:14px 0; list-style:none; }
+dialog.trial-prep li { display:grid; gap:4px; padding:11px 0; border-top:1px solid #ffffff1a; font-size:15px; }
+dialog.trial-prep a { color:#ffab75; text-underline-offset:3px; }
+.trial-prep__actions { display:flex; flex-wrap:wrap-reverse; gap:8px; margin-top:20px; }
+.trial-prep__actions button { padding:11px 16px; flex:auto; min-height:44px; border:0; border-radius:24px; background:#333336; color:white; font-size:14px; font-weight:600; cursor:pointer; }
+.trial-prep__actions [data-trial-confirm] { color:#17120e; background:#ff8b40; }
+.trial-prep :focus-visible { outline:2px solid #ffb789; outline-offset:3px; }
+@media(max-width:360px) {
+  dialog.trial-prep li { padding-block:8px; }
+  dialog.trial-prep p,.trial-prep li>span { font-size:13px; }
+  .trial-prep__actions { margin-top:14px; }
+}

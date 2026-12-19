@@ -4,6 +4,8 @@ const state = {
   lots: [],
   automations: [],
   plugins: [
+    { id: 'zetslay.auto-reply', icon: 'zap', name: 'Автоответчик', vendor: 'ZetSlay Core', category: 'chat', price: 'от 490 ₽', description: 'Безопасно ставит ответ покупателю в очередь и защищён от циклических сообщений.', permissions: ['Сообщения', 'Очередь ответов'], installed: false, active: false, config: { text: 'Здравствуйте! Сообщение получено — скоро вернёмся с ответом.', scenario: 'all', keywords: [], excludeKeywords: [], quietHours: { enabled: false, start: '22:00', end: '08:00', timeZone: 'Asia/Almaty', behavior: 'pause', text: 'Сейчас мы офлайн. Ответим утром.' } } },
+    { id: 'zetslay.telegram-notifications', icon: 'send', name: 'Telegram-уведомления', vendor: 'ZetSlay Core', category: 'control', price: 'от 290 ₽', description: 'Сообщает владельцу о новых сообщениях и оплаченных заказах.', permissions: ['Сообщения', 'Заказы', 'Telegram'], installed: false, active: false, config: { messages: true, paidOrders: true } },
   ],
   pluginFilter: { cat: 'all', query: '', sort: 'default' },
   pluginCoverAdmin: false,
@@ -21,9 +23,10 @@ const state = {
 };
 
 const viewTitles = {
-  dashboard: 'Обзор', orders: 'Заказы', messages: 'Сообщения', lots: 'Лоты и товары', 'store-tools': 'Автоматизация',
-  'proxy-shop': 'Прокси', plugins: 'Плагины', plugin: 'Плагин', telegram: 'Telegram', billing: 'Подписка', finance: 'Финансы', security: 'Безопасность',
+  'proxy-shop': 'Прокси',
   admin: 'Админ-панель', support: 'Поддержка',
+  dashboard: 'Обзор', orders: 'Заказы', messages: 'Сообщения', lots: 'Лоты и товары',
+  plugins: 'Плагины', plugin: 'Плагин', telegram: 'Telegram', billing: 'Подписка', finance: 'Финансы', security: 'Безопасность',
   guide: 'База знаний', profile: 'Профиль', author: 'Карточка автора',
 };
 
@@ -78,10 +81,11 @@ const errorMessages = {
   TELEGRAM_REJECTED: 'Telegram отклонил регистрацию webhook. Проверьте доступность HTTPS API и повторите попытку.',
   TELEGRAM_UNAVAILABLE: 'Telegram API сейчас недоступен. Повторите подключение позже.',
   EMAIL_VERIFICATION_REQUIRED: 'Подтвердите email по ссылке из письма.',
-  EMAIL_DELIVERY_UNAVAILABLE: 'Регистрация по email временно недоступна. Можно войти через Telegram или повторить позже.',
 };
 const humanError = (error) => errorMessages[error?.code] || (error?.message === 'Failed to fetch' ? 'Backend ZetSlay недоступен. Проверьте адрес API и состояние сервера.' : error?.message) || 'Не удалось выполнить действие.';
+
 let registrationEmail = '';
+
 let authAttemptRevision = 0;
 
 async function apiRequest(path, { method = 'GET', body, authenticated = false, signal } = {}) {
@@ -163,17 +167,6 @@ function setAuthMode(mode) {
   const confirmation = document.querySelector('[data-auth-form] input[name="passwordConfirm"]');
   if (confirmRow) confirmRow.hidden = authState.mode !== 'register';
   if (confirmation) { confirmation.disabled = authState.mode !== 'register'; confirmation.required = authState.mode === 'register'; confirmation.value = ''; }
-  const ageRow = document.querySelector('[data-auth-age-row]');
-  const ageInput = ageRow?.querySelector('input');
-  const registering = authState.mode === 'register';
-  if (ageRow && ageInput) {
-    ageRow.hidden = !registering;
-    ageInput.disabled = !registering;
-    ageInput.required = registering;
-    ageInput.checked = false;
-  }
-  const telegramLabel = document.querySelector('[data-telegram-label]');
-  if (telegramLabel) telegramLabel.textContent = registering ? 'Создать через Telegram' : 'Продолжить через Telegram';
   const intro = document.querySelector('.auth-intro');
   const switchButton = document.querySelector('[data-auth-switch]');
   const switchCopy = document.querySelector('[data-auth-switch-copy]');
@@ -222,6 +215,7 @@ function setAuthModal(open) {
 }
 
 function resetAccountData() {
+  if (typeof supportReset === 'function') supportReset();
   if(typeof resetTicketPilotUi==='function')resetTicketPilotUi();
   if (typeof supportReset === 'function') supportReset();
   storeContentSyncFlight?.cancel();
@@ -304,7 +298,7 @@ async function submitAuth(form) {
   const message = form.querySelector('[data-auth-message]');
   const submit = form.querySelector('[data-auth-submit]');
   if (submit.disabled) return;
-  const { passwordConfirm, ageConfirmed, ...body } = Object.fromEntries(new FormData(form));
+  const { passwordConfirm, ...body } = Object.fromEntries(new FormData(form));
   if (!form.reportValidity()) return;
   if (authState.mode === 'register' && passwordConfirm !== undefined && passwordConfirm !== body.password) {
     message.className = 'auth-message is-error'; message.textContent = 'Пароли не совпадают. Проверьте повтор пароля.'; return;
@@ -318,7 +312,7 @@ async function submitAuth(form) {
   submit.disabled = true;
   try {
     if (authState.mode === 'register') {
-      const registration = await apiRequest('/api/v1/auth/register', { method: 'POST', body: { ...body, ageConfirmed: ageConfirmed === 'yes' } });
+      const registration = await apiRequest('/api/v1/auth/register', { method: 'POST', body });
       if (!current()) return;
       if (!registration.verificationRequired) {
         registrationCreated = true;
@@ -394,8 +388,6 @@ function stopTelegramLoginPolling() {
 
 async function startTelegramLogin(button) {
   if (button.disabled) return;
-  const age = document.querySelector('[data-auth-age-row] input');
-  if (authState.mode === 'register' && age && !age.reportValidity()) return;
   const statusBox = document.querySelector('[data-telegram-login-status]');
   const link = document.querySelector('[data-telegram-login-link]');
   const message = document.querySelector('[data-auth-message]');
@@ -406,7 +398,7 @@ async function startTelegramLogin(button) {
   if (message) { message.className = 'auth-message'; message.textContent = ''; }
   button.disabled = true;
   try {
-    const started = await apiRequest('/api/v1/auth/telegram/start', { method: 'POST', body: {ageConfirmed: authState.mode === 'register' && age?.checked === true} });
+    const started = await apiRequest('/api/v1/auth/telegram/start', { method: 'POST', body: {} });
     if (!current()) return;
     const target = new URL(started.url);
     if (target.protocol !== 'https:' || target.hostname !== 't.me' || !started.ticket) throw new Error('Не удалось получить ссылку входа Telegram. Повторите попытку.');
@@ -426,16 +418,6 @@ async function startTelegramLogin(button) {
       try {
         const poll = await apiRequest(`/api/v1/auth/telegram/poll?ticket=${encodeURIComponent(started.ticket)}`, { signal: AbortSignal.timeout(12000) });
         if (!current()) return;
-        if (poll.status === 'age_required') {
-          if (statusBox) statusBox.hidden = true;
-          setAuthMode('register');
-          if (message) {
-            message.className = 'auth-message is-error';
-            message.textContent = 'Подтвердите возраст и нажмите «Создать через Telegram».';
-          }
-          age?.focus();
-          return;
-        }
         if (poll.status === 'confirmed') {
           if (statusBox) statusBox.hidden = true;
           await acceptSession(poll);
@@ -721,12 +703,12 @@ async function createWithdrawalIntent(form) {
   }
 }
 
-function isPluginCatalogOwner() {
-  return authState.user?.telegramUserId === '5062414502';
-}
-
 function canManagePluginCatalog() {
   return Boolean(authState.token && isPluginCatalogOwner() && state.pluginCanManage === true);
+}
+
+function isPluginCatalogOwner() {
+  return authState.user?.telegramUserId === '5062414502';
 }
 
 function renderPluginAdminAccess() {
@@ -756,6 +738,7 @@ function resetPluginCatalog() {
   state.pluginCanManage = false;
   state.pluginCoverAdmin = false;
   closePluginDialog();
+  document.querySelector('[data-plugin-settings-dialog]')?.close();
   state.plugins = state.plugins.filter(plugin => plugin.published !== false).map((plugin) => plugin.planned ? plugin : { ...plugin, installed: false, active: false, config: {} });
   renderPlugins();
 }
@@ -765,7 +748,10 @@ async function loadPluginCatalog() {
   const token = authState.token;
   const revision = ++state.pluginCatalogRevision;
   let catalog;
-  try { catalog = await apiRequest('/api/v1/plugin-catalog', { authenticated: true }); }
+  try {
+    catalog = await apiRequest('/api/v1/plugin-catalog?covers=separate', { authenticated: true });
+    if (!Array.isArray(catalog?.entries)) throw new Error('Ответ каталога загрузился не полностью. Повторите загрузку.');
+  }
   catch (error) {
     if (token === authState.token && revision === state.pluginCatalogRevision) {
       state.pluginCanManage = false;
@@ -781,8 +767,9 @@ async function loadPluginCatalog() {
   state.pluginCoverAdmin = state.pluginCanManage && state.pluginCoverAdmin;
   if (typeof pluginCatalogLoaded === 'function') pluginCatalogLoaded();
   state.plugins = catalog.entries.map(backend => ({
-    ...old.get(backend.id), ...backend,
-    price: backend.priceRub ? `от ${backend.priceRub.toLocaleString('ru-RU')} ₽` : 'Бесплатно',
+    ...old.get(backend.id), cover: '', coverVersion: null, ...backend,
+    priceRub: backend.regularPriceRub ?? backend.priceRub,
+    price: globalThis.zsGeminiOffer?.active(backend.id)||!(backend.regularPriceRub??backend.priceRub)?'Бесплатно':'от '+(backend.regularPriceRub??backend.priceRub).toLocaleString('ru-RU')+' ₽',
     permissionsRaw: backend.permissions,
     permissions: backend.permissions,
     installed: Boolean(backend.installation),
@@ -868,18 +855,11 @@ function renderDashboard() {
   const financeTarget = byId('dash-finance-list');
   if (financeTarget) {
     financeTarget.innerHTML = state.finance.stores.length ? state.finance.stores.map((store) => `
-      <article>
-        <span class="dash-list__icon"><svg><use href="#i-card"/></svg></span>
-        <div><strong>${escapeHtml(store.displayName)}</strong><small>read-only снимок баланса</small></div>
-        <span class="table-status table-status--success">Доступно</span>
-        <b>${formatMinor(store.availableMinor, store.currency)}</b>
-      </article>
-      <article>
-        <span class="dash-list__icon"><svg><use href="#i-clock"/></svg></span>
-        <div><strong>Ожидает подтверждения</strong><small>вывод средств отключён политикой безопасности</small></div>
-        <span class="table-status table-status--processing">Ожидает</span>
-        <b>${formatMinor(store.pendingMinor, store.currency)}</b>
-      </article>`).join('') : '<div class="content-empty">Баланс пока недоступен текущему read-only коннектору.</div>';
+      <div class="home-funds">
+        <strong>${escapeHtml(store.displayName)}</strong>
+        <div><span><svg aria-hidden="true"><use href="#i-card"/></svg>Доступно</span><b>${formatMinor(store.availableMinor, store.currency)}</b></div>
+        <div><span><svg aria-hidden="true"><use href="#i-clock"/></svg>Ожидает подтверждения</span><b>${formatMinor(store.pendingMinor, store.currency)}</b></div>
+      </div>`).join('') : '<div class="content-empty">FunPay пока не передал данные о балансе.</div>';
   }
 
   if (typeof renderOverview === 'function') renderOverview();
@@ -1301,7 +1281,7 @@ function renderPlugins() {
   const sortSelect = document.querySelector('[data-plugin-sort]');
   if (sortSelect) sortSelect.value = state.pluginFilter.sort;
   const colors = ['249,179,46', '167,139,250', '96,165,250', '52,211,153', '248,113,113', '203,128,255'];
-  const visible = state.plugins.filter(plugin => !plugin.planned && !String(plugin.id).startsWith('planned.') && !['zetslay.auto-reply', 'zetslay.telegram-notifications'].includes(plugin.id) && (plugin.published !== false || canManagePluginCatalog()));
+  const visible = state.plugins.filter(plugin => !['zetslay.auto-reply', 'zetslay.telegram-notifications'].includes(plugin.id) && !plugin.planned && !String(plugin.id).startsWith('planned.') && (plugin.published !== false || canManagePluginCatalog()));
   const installed = visible.filter(plugin => plugin.installed).length;
   const total = visible.filter(plugin => !plugin.planned).length;
   if (byId('plugin-total')) byId('plugin-total').textContent = `${total} доступно`;
@@ -1329,7 +1309,7 @@ function renderPlugins() {
       <div class="plugin-card__body"><h3><a class="plugin-card__title-link" href="${escapeHtml(href)}">${escapeHtml(plugin.name)}</a></h3><p>${escapeHtml(summary)}</p>
         ${autoGiftCard ? '<small class="plugin-card__access-note">С тарифа «Старт»</small>' : ''}
         <div class="plugin-permissions">${(plugin.permissions || []).map(permission => `<span>${escapeHtml(typeof PLUGIN_PERMISSION_LABELS !== 'undefined' ? PLUGIN_PERMISSION_LABELS[permission]?.[0] || permission : permission)}</span>`).join('')}</div>
-        <div class="plugin-card__bottom"><div class="plugin-card__price"><small>Цена</small><strong>${escapeHtml(plugin.price)}</strong></div><span class="plugin-card__status">${status}</span></div>
+        <div class="plugin-card__bottom"><div class="plugin-card__price"><small>Цена</small><strong>${globalThis.zsGeminiOffer?.active(plugin.id)?'Бесплатно':escapeHtml(plugin.price)}</strong>${globalThis.zsGeminiOffer?.active(plugin.id)?globalThis.zsGeminiOffer.clock():''}</div><span class="plugin-card__status">${status}</span></div>
         <div class="plugin-card__navigation"><a href="${escapeHtml(href)}" data-plugin-page-link>Подробнее ${icon('chevron-right')}</a><button type="button" data-plugin-id="${escapeHtml(plugin.id)}" ${plugin.planned || plugin.published === false || pending ? 'disabled' : ''} aria-busy="${busy}" aria-label="${actionOf(plugin)} ${escapeHtml(plugin.name)}">${busy ? 'Сохраняем…' : actionOf(plugin)}</button></div>
       </div></article>`;
   }).join('') : '<div class="content-empty" style="grid-column:1/-1"><span class="chat-empty__icon"><svg><use href="#i-puzzle"/></svg></span><strong>Ничего не найдено</strong><p>Попробуйте другой запрос или категорию.</p></div>';
@@ -1338,7 +1318,7 @@ function renderPlugins() {
 
 async function changePluginState(pluginId) {
   const plugin = state.plugins.find(item => item.id === pluginId);
-  if (!plugin || plugin.planned || ['zetslay.auto-reply', 'zetslay.telegram-notifications'].includes(plugin.id) || plugin.published === false) return;
+  if (!plugin || plugin.planned || plugin.published === false) return;
   if (!authState.token) {
     setAuthModal(true);
     showToast('Войдите, чтобы управлять плагинами');
@@ -1532,22 +1512,40 @@ function stopConnectionLinkPolling() {
 }
 function startConnectionLinkPolling() {
   stopConnectionLinkPolling();
-  connectionLinkTimer = setInterval(async () => {
-    if (connectionBusy || connectionLoading) return;
+  const token = authState.token, generation = sessionGeneration, workspace = state.onboarding?.workspaceId;
+  let pending = false;
+  const current = () => connectionLinkTimer === timer && authState.token === token &&
+    sessionGeneration === generation && state.onboarding?.workspaceId === workspace;
+  const waiting = () => current() && connectionStep === 1 && !connectionResetTarget &&
+    !connectionBusy && !connectionLoading && !document.querySelector('.connect-modal')?.hidden;
+  const timer = setInterval(async () => {
+    if (!current()) {
+      if (connectionLinkTimer === timer) stopConnectionLinkPolling();
+      return;
+    }
+    if (!waiting() || pending) return;
+    pending = true;
     try {
       const status = await apiRequest('/api/v1/onboarding', { authenticated: true });
-      if (document.querySelector('.connect-modal')?.hidden) return;
+      // A late response must never replace a different step, draft or session.
+      if (!waiting() || status.workspaceId !== workspace || !status.telegram?.linked) return;
       state.onboarding = status;
-      if (status.telegram?.linked) {
-        stopConnectionLinkPolling();
-        connectionStatus = null;
-        connectionStep = wizardInitialStep();
-        renderTelegramOnboarding();
-        showToast('Бот подтвердил привязку', 'success');
-      }
+      stopConnectionLinkPolling();
+      connectionStatus = null;
+      connectionStep = wizardInitialStep();
+      renderTelegramOnboarding();
       renderConnectionWizard();
+      showToast('Бот подтвердил привязку', 'success');
     } catch { /* A manual status check remains available. */ }
+    finally {
+      pending = false;
+      if (waiting() && !validConnectionCode()) {
+        stopConnectionLinkPolling();
+        renderConnectionWizard();
+      }
+    }
   }, 3000);
+  connectionLinkTimer = timer;
 }
 function validConnectionCode() {
   if (!connectionStatus?.linkCode) return null;
@@ -1585,6 +1583,7 @@ function renderConnectionWizard() {
   if (!modal) return;
   const body = modal.querySelector('.connect-modal__body');
   const action = modal.querySelector('[data-connect-next]');
+  if (action) action.hidden = false;
   const back = modal.querySelector('[data-connect-back]');
   const reset = modal.querySelector('[data-connect-reset]');
   const mode = modal.querySelector('[data-connection-mode]');
@@ -1635,7 +1634,7 @@ function renderConnectionWizard() {
   const linkedBot = Boolean(onboarding?.telegram?.linked);
   const botName = onboarding?.telegram?.bot?.username;
   const botLink = /^[A-Za-z0-9_]{5,32}$/.test(botName || '') ? `https://t.me/${botName}` : null;
-  const worker = state.storeFleet.stores[0]?.workerId || 'будет создан автоматически';
+  const readyToCheck = onboarding?.state === 'verifying_read_only' && onboarding.funPay?.proxyConfigured && onboarding.funPay?.credentialConfigured;
   const checks = [
     `Телеграм-бот <b>${onboarding?.telegram?.botConfigured ? 'Проверен' : 'Ожидается'}</b>`,
     `Привязка <b>${onboarding?.telegram?.linked ? 'Подтверждена' : 'Ожидается'}</b>`,
@@ -1646,15 +1645,18 @@ function renderConnectionWizard() {
     planRequired
       ? `<span class="connect-illustration">${icon('card')}<i></i></span><h3>Сначала активный тариф</h3><p>${onboarding?.demoPlanAvailable ? 'На этом сервере доступна демо-активация тарифа для проверки подключения.' : 'Тариф пока не активен. Подключение магазина станет доступно после активации тарифа ZetSlay.'}</p><div class="connection-checks"><span>Тариф <b>Не активен</b></span></div>`
       : linkedBot ? `<span class="connect-illustration">${icon('check')}<i></i></span><h3>Бот подключён</h3><p>Ваш бот ${escapeHtml(botName ? `@${botName}` : '')} уже привязан. Можно вернуться к следующим шагам.</p>`
-        : `<span class="connect-illustration">${icon('send')}<i></i></span><h3>${configuredBot ? 'Заменить Telegram-бота' : 'Ваш рабочий бот Telegram'}</h3><p>${configuredBot ? `Сейчас сохранён ${escapeHtml(botName ? `@${botName}` : 'бот')}. Новый Bot Token заменит его и сбросит выданный код привязки.` : 'Создайте бота через @BotFather и вставьте его Bot Token. Он будет отправлять уведомления вашего магазина.'}</p><div class="connection-form"><label>Bot Token<input type="password" name="botToken" minlength="10" maxlength="256" autocomplete="off" spellcheck="false" placeholder="123456789:AA..."></label><small>Токен отправится только в зашифрованный vault. Не передавайте его в Telegram.</small></div>${configuredBot ? '<div class="connect-helper"><button type="button" data-connect-return>Вернуться к коду без замены</button></div>' : ''}`,
+        : `<span class="connect-illustration">${icon('send')}<i></i></span><h3>${configuredBot ? 'Заменить Telegram-бота' : 'Ваш рабочий бот Telegram'}</h3><p>${configuredBot ? `Сейчас сохранён ${escapeHtml(botName ? `@${botName}` : 'бот')}. Новый Bot Token заменит его и сбросит выданный код привязки.` : 'Если бот уже есть, вставьте его токен.'}</p>${configuredBot ? '' : '<div class="connect-helper connection-bot-help"><a href="https://t.me/BotFather" target="_blank" rel="noopener noreferrer">Открыть @BotFather ↗</a><span>Отправьте <strong>/newbot</strong>, задайте название и имя с окончанием <strong>bot</strong>. Скопируйте токен.</span></div>'}<div class="connection-form"><label>Bot Token<input type="password" name="botToken" minlength="10" maxlength="256" autocomplete="off" spellcheck="false" placeholder="123456789:AA..."></label><small>Вставляйте токен только здесь. Не отправляйте его в чат или поддержку.</small></div>${configuredBot ? '<div class="connect-helper"><button type="button" data-connect-return>Вернуться к коду без замены</button></div>' : ''}`,
     connectionNeedsBotPassword()
       ? `<span class="connect-illustration">${icon('lock')}<i></i></span><h3>Создайте пароль доступа к боту</h3><p>Токен уже сохранён. Придумайте отдельный пароль для управления магазином через вашего Telegram-бота. Это новый пароль, а не пароль от Telegram или кабинета ZetSlay.</p><div class="connection-form"><label>Новый пароль<input type="password" name="botPassword" minlength="12" maxlength="256" autocomplete="new-password" spellcheck="false" placeholder="От 12 символов, буквы и цифры"></label><label>Повторите пароль<input type="password" name="botPasswordConfirm" minlength="12" maxlength="256" autocomplete="new-password" spellcheck="false"></label><small>После привязки Telegram бот попросит этот пароль для входа в управление. Позже его можно сменить в «Профиль → Рабочий Telegram-бот».</small></div>`
       : `<span class="connect-illustration">${icon('user')}<i></i></span><h3>${linkedBot ? 'Telegram привязан' : 'Привязка Telegram'}</h3><p>${linkedBot ? 'Подтверждение получено. Продолжайте подключение магазина.' : `Команду нужно отправить именно вашему боту ${escapeHtml(botName ? `@${botName}` : '')}. Сначала проверьте его связь и получите код.`}</p>${!linkedBot && linkCode ? `<div class="connection-store-badge"><span class="store-logo">TG</span><span><strong>/start ${escapeHtml(linkCode)}</strong><small>Код действует до ${escapeHtml(new Date(connectionStatus.expiresAt).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }))}; команда отправляется боту, не @BotFather.</small></span></div>` : ''}${!linkedBot ? `<div class="connect-helper">${botLink ? `<a href="${botLink}${linkCode ? `?start=${encodeURIComponent(linkCode)}` : ''}" target="_blank" rel="noopener noreferrer">Открыть @${escapeHtml(botName)} в Telegram</a>` : ''}${linkCode ? '<button type="button" data-connect-repair>Проверить webhook бота</button>' : ''}</div><div class="connection-checks"><span>Ответ бота <b>После /start проверьте подтверждение в чате</b></span></div>` : ''}`,
-    `<span class="connect-illustration">${icon('lock')}<i></i></span><h3>Golden Key</h3><p>${onboarding?.funPay?.credentialConfigured && connectionStep < initialStep ? 'Ключ уже сохранён в vault. Значение повторно не показывается.' : onboarding?.state === 'blocked' ? 'Предыдущая проверка остановлена. Укажите актуальный ключ и затем прокси для повторной проверки.' : 'Ключ отправляется напрямую в vault для вашего единственного аккаунта и не возвращается обратно.'}</p>${onboarding?.funPay?.credentialConfigured && connectionStep < initialStep ? '' : '<div class="connection-form"><label>Golden Key<input type="password" name="goldenKey" minlength="12" maxlength="4096" autocomplete="off" spellcheck="false" placeholder="Вставьте ключ один раз"></label><small>Не отправляйте Golden Key в Telegram или поддержку.</small></div>'}`,
-    `<span class="connect-illustration">${icon('shield')}<i></i></span><h3>Обязательный прокси</h3><p>${onboarding?.funPay?.proxyConfigured && connectionStep < initialStep ? 'Прокси уже закреплён за магазином. Значение повторно не показывается.' : `Этот прокси будет использовать только worker <strong>${escapeHtml(worker)}</strong> для стабильного подключения.`}</p>${onboarding?.funPay?.proxyConfigured && connectionStep < initialStep ? '' : '<div class="connection-form"><label>Proxy URL<input type="password" name="proxyUrl" maxlength="2048" autocomplete="off" spellcheck="false" placeholder="host:port:login:password"></label><small>Формат: host:port:login:password или login:password@host:port — используется HTTP. Для выбора протокола укажите полный URL http://, https:// или socks5://. Адрес и пароль не появятся в ответе API.</small></div>'}`,
-    `<span class="connect-illustration connect-illustration--success">${icon('check')}<i></i></span><h3>Read-only проверка</h3><p>ZetSlay проверит аккаунт, чтение заказов и чатов через закреплённый прокси. Лоты и баланс сейчас недоступны; данные на FunPay не изменяются.</p><div class="connection-checks">${checks.map((line) => `<span>${line.split(' <b>')[0]} <b>${line.split(' <b>')[1]}</b></span>`).join('')}<span>Live-действия <b>Отключены</b></span></div>`
+    `<span class="connect-illustration">${icon('lock')}<i></i></span><h3>Golden Key</h3><p>${onboarding?.funPay?.credentialConfigured && connectionStep < initialStep ? 'Ключ сохранён. Мы не покажем его повторно.' : onboarding?.state === 'blocked' ? 'Предыдущая проверка остановлена. Укажите актуальный ключ и затем прокси для повторной проверки.' : 'Golden Key даёт доступ к вашему магазину FunPay. После сохранения мы не покажем ключ повторно.'}</p>${onboarding?.funPay?.credentialConfigured && connectionStep < initialStep ? '' : '<div class="connection-form"><label>Golden Key<input type="password" name="goldenKey" minlength="12" maxlength="4096" autocomplete="off" spellcheck="false" placeholder="Вставьте ключ один раз"></label><small>Не отправляйте Golden Key в Telegram или поддержку.</small></div>'}`,
+    `<span class="connect-illustration">${icon('shield')}<i></i></span><h3>Свой прокси</h3><p>${onboarding?.funPay?.proxyConfigured && connectionStep < initialStep ? 'Прокси уже закреплён за магазином. Значение повторно не показывается.' : 'Вставьте адрес от своего поставщика. Покупать второй прокси в ZetSlay не нужно.'}</p>${onboarding?.funPay?.proxyConfigured && connectionStep < initialStep ? '' : '<div class="connection-form"><label>Адрес прокси<input type="password" name="proxyUrl" maxlength="2048" autocomplete="off" spellcheck="false" placeholder="host:port:login:password"></label><small>Для HTTP подойдёт host:port:login:password или login:password@host:port. Можно указать полный адрес с http://, https:// или socks5://.</small></div>'}`,
+    `<span class="connect-illustration connect-illustration--success">${icon('check')}<i></i></span><h3>${readyToCheck ? (connectionBusy ? 'Проверяем доступ к магазину' : connectionError ? 'Проверьте подключение ещё раз' : 'Остался один шаг') : 'Проверка доступа'}</h3><p>${readyToCheck && !connectionBusy ? 'Нажмите «Проверить и подключить». ' : ''}ZetSlay проверит доступ к заказам и чатам через сохранённый прокси. Данные на FunPay не изменятся.</p><div class="connection-checks">${checks.map((line) => `<span>${line.split(' <b>')[0]} <b>${line.split(' <b>')[1]}</b></span>`).join('')}<span>Режим проверки <b>Только чтение</b></span></div>`
   ];
-  if (body) body.innerHTML = (pages[connectionStep] || pages.at(-1)) + '<p class="connect-helper" data-connection-subscription-note>Для подключения, синхронизации и работы плагинов нужен активный тариф или пробный период. Бессрочная покупка плагина не заменяет подписку.</p>';
+  const note = connectionStep === 0 && !planRequired && !configuredBot
+    ? 'Дальше понадобятся Golden Key и прокси. Можно использовать свой. В ZetSlay прокси оплачивается отдельно.'
+    : 'Для работы нужен активный тариф или пробный период. Бессрочная покупка плагина не заменяет подписку.';
+  if (body) body.innerHTML = (pages[connectionStep] || pages.at(-1)) + `<p class="connect-helper" data-connection-subscription-note>${note}</p>`;
   if (body) {
     const edits = [];
     if (onboarding?.funPay?.proxyConfigured && connectionStep >= 3) edits.push('<button type="button" data-connect-edit="proxy">Изменить прокси</button>');
@@ -1666,7 +1668,7 @@ function renderConnectionWizard() {
     if (state.proxyDiagnostics) body.innerHTML += formatProxyDiagnostics(state.proxyDiagnostics);
   }
   if (action) {
-    const labels = planRequired ? [onboarding?.demoPlanAvailable ? 'Активировать демо-тариф' : 'Тариф не активен'] : [configuredBot && !linkedBot ? 'Заменить бота' : 'Сохранить Bot Token', connectionNeedsBotPassword() ? 'Сохранить пароль и продолжить' : linkedBot ? 'Продолжить' : linkCode ? 'Проверить привязку' : 'Проверить бота и получить код', 'Сохранить Golden Key', 'Закрепить прокси', 'Запустить read-only проверку'];
+    const labels = planRequired ? [onboarding?.demoPlanAvailable ? 'Активировать демо-тариф' : 'Тариф не активен'] : [configuredBot && !linkedBot ? 'Заменить бота' : 'Сохранить Bot Token', connectionNeedsBotPassword() ? 'Сохранить пароль и продолжить' : linkedBot ? 'Продолжить' : linkCode ? 'Проверить привязку' : 'Проверить бота и получить код', 'Сохранить Golden Key', 'Сохранить прокси', readyToCheck ? 'Проверить и подключить' : 'Запустить read-only проверку'];
     action.disabled = connectionBusy || (planRequired && !onboarding?.demoPlanAvailable);
     action.innerHTML = `${connectionBusy ? 'Проверяем…' : connectionStep < initialStep && !(connectionStep === 0 && configuredBot && !linkedBot) ? 'Продолжить' : labels[connectionStep] || labels.at(-1)} ${icon('chevron-right')}`;
   }
@@ -1925,7 +1927,7 @@ async function advanceConnectionWizard() {
       submittedValue = null;
       const field = modal.querySelector('input[name="goldenKey"]');
       if (field) field.value = '';
-      showToast('Golden Key сохранён в vault', 'success');
+      showToast('Ключ сохранён', 'success');
     } else if (connectionStep === 3) {
       state.onboarding = await request('/api/v1/onboarding/funpay/proxy', { method: 'POST', authenticated: true, body: { proxyUrl: submittedValue } });
       submittedValue = null;
@@ -2225,6 +2227,7 @@ function init() {
 }
 
 function pluginCatalogPrice(plugin) {
+  if(globalThis.zsGeminiOffer?.active(plugin.id))return 0;
   // Use the catalogue amount, even when the formatted card text is stale.
   if (Object.hasOwn(plugin, 'priceRub')) {
     const value = plugin.priceRub;
@@ -2330,7 +2333,7 @@ function openPluginEditor(id = '') {
 
 async function saveCatalogEntry(entry) {
   if (!canManagePluginCatalog()) throw new Error('Публикация доступна только администратору');
-  const { id, name, category, priceRub, description, cover = '', published = true } = entry;
+  const { id, name, category, priceRub, description, cover, published = true } = entry;
   return apiRequest('/api/v1/plugin-catalog', { method: 'POST', authenticated: true,
     body: { id, name, category, priceRub, description, cover, published } });
 }
@@ -2343,10 +2346,9 @@ async function savePluginEditor(form) {
   const error = form.querySelector('[data-plugin-editor-error]');
   form.dataset.busy = 'true'; button.disabled = true; error.textContent = '';
   try {
-    const previous = state.plugins.find(p => p.id === fields.id.value);
     await saveCatalogEntry({ id: fields.id.value, name: fields.name.value, category: fields.category.value,
       priceRub: Number(fields.priceRub.value), description: fields.description.value,
-      cover: previous?.cover || '', published: fields.published.checked });
+      published: fields.published.checked });
     if (token !== authState.token) return;
     closePluginDialog();
     showToast('Карточка сохранена', 'success');

@@ -27,6 +27,9 @@ function renderSidebarTrial() {
   if (sidebarTrialUi.scope !== scope) {
     Object.assign(sidebarTrialUi, { scope, request:sidebarTrialUi.request+1, pending:false, data:null, error:'', receivedAt:0, checkedAt:0 });
   }
+  if (trialPreparation && !trialPreparationCurrent(trialPreparation)) closeTrialPreparation();
+  const confirm = document.querySelector('[data-trial-confirm]');
+  if (confirm) confirm.disabled = sidebarTrialUi.pending;
   const signedIn = Boolean(authState.user && authState.token);
   const model = sidebarTrialModel(sidebarTrialUi.data, Date.now()-sidebarTrialUi.receivedAt);
   const activePlan = authState.workspace?.plan;
@@ -80,6 +83,48 @@ async function loadSidebarTrial(activate = false) {
     if (scope === sidebarTrialScope() && request === sidebarTrialUi.request) { sidebarTrialUi.pending = false; renderSidebarTrial(); }
   }
 }
+// Visiting the checklist can read the catalogue, never activate a trial or create a quote.
+let trialPreparation = null;
+function trialPreparationCurrent(prep) {
+  return prep === trialPreparation && prep.dialog.open && prep.scope === sidebarTrialScope() &&
+    prep.workspace === authState.workspace?.id && !!authState.user && !!authState.token &&
+    sidebarTrialUi.data?.state === 'available' && !sidebarTrialUi.error;
+}
+function closeTrialPreparation() {
+  const prep = trialPreparation;
+  trialPreparation = null;
+  if (prep?.dialog.open) prep.dialog.close();
+}
+async function requestSidebarTrial() {
+  if (!authState.user || !authState.token || sidebarTrialUi.pending || sidebarTrialUi.error ||
+      sidebarTrialUi.data?.state !== 'available') return sidebarTrialClick();
+  const dialog = document.querySelector('[data-trial-prep]');
+  if (!dialog || dialog.open || sidebarTrialUi.scope !== sidebarTrialScope()) return;
+  const price = dialog.querySelector('[data-trial-price]');
+  const prep = { dialog, scope:sidebarTrialScope(), workspace:authState.workspace?.id };
+  trialPreparation = prep;
+  price.textContent = 'Прокси ZetSlay оплачивается отдельно. Уточняем цену…';
+  dialog.showModal();
+  dialog.scrollTop = 0;
+  try {
+    const catalog = await apiRequest('/api/v1/proxy-shop/catalog', { authenticated:true });
+    if (!trialPreparationCurrent(prep)) return;
+    const prices = catalog.locations.map(item => item.monthlyPriceMinor).filter(n => Number.isSafeInteger(n) && n > 0);
+    if (!catalog.enabled || !prices.length) {
+      price.textContent = 'Сейчас покупка в ZetSlay недоступна.';
+      return;
+    }
+    const amount = (Math.min(...prices) / 100).toLocaleString('ru-RU');
+    price.textContent = 'Прокси ZetSlay — от ' + amount + ' ₽ за 30 дней.';
+  } catch {
+    if (trialPreparationCurrent(prep)) price.textContent = 'Прокси ZetSlay оплачивается отдельно. Цена сейчас недоступна.';
+  }
+}
+function confirmSidebarTrial() {
+  if (!trialPreparation || !trialPreparationCurrent(trialPreparation) || sidebarTrialUi.pending) return;
+  closeTrialPreparation();
+  sidebarTrialClick();
+}
 function sidebarTrialClick() {
   if (!authState.user || !authState.token) { if (typeof setAuthModal === 'function') setAuthModal(true); return; }
   if (sidebarTrialUi.pending || sidebarTrialUi.data?.state === 'plan_active') return;
@@ -93,7 +138,12 @@ function bootstrapSidebarTrial() {
     const previous = renderDashboard;
     renderDashboard = function(...args) { const result = previous.apply(this,args); renderSidebarTrial(); return result; };
   }
-  document.querySelector('[data-trial-action]')?.addEventListener('click', sidebarTrialClick);
+  document.querySelector('[data-trial-action]')?.addEventListener('click', requestSidebarTrial);
+  document.querySelector('[data-trial-confirm]')?.addEventListener('click', confirmSidebarTrial);
+  document.querySelector('[data-trial-later]')?.addEventListener('click', closeTrialPreparation);
+  document.querySelector('[data-trial-prep]')?.addEventListener('close', () => {
+    if (trialPreparation && !trialPreparation.dialog.open) trialPreparation = null;
+  });
   setInterval(() => {
     if (document.hidden || !authState.user || !authState.token) return;
     renderSidebarTrial();

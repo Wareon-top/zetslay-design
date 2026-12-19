@@ -209,6 +209,11 @@
           "id": "zetslay.auto-review-bonus",
           "name": "Auto Review Bonus",
           "description": "Бонусы за подтверждённые отзывы"
+        },
+        {
+          "id": "zetslay.gemini-links",
+          "name": "Gemini Links",
+          "description": "Ссылки и CDK Gemini · Grade Market и Auto Gemini"
         }
       ]
     },
