@@ -133,3 +133,49 @@ test('a late failed POST cannot clear a new quote after its purchase was confirm
 test('an empty successful purchase response remains uncertain and does not clear the request',async()=>{
  const h=harness({apiRequest:async(p,o)=>o?.method==='POST'?{}:{...data,enabled:false}});h.run('proxyShopUi.request={requestId:"request-one"}');await h.run("proxyShopAction('purchase',proxyShopUi.request)");assert.equal(h.run('proxyShopUi.unknown'),true);assert.equal(h.run('proxyShopUi.request.requestId'),'request-one');assert.equal(h.run('proxyShopUi.busy'),false);
 });
+
+function proxyCheckoutHarness(expired, extra={}) {
+ const current={supplier:'steelproxy',id:'r1',label:'KZ',expired,expiresAt:expired?'2020-01-01':'2099-01-01'};
+ const shop={...managed,current,configured:true};
+ const requests=[];
+ const h=harness({managedProxyUi:{data:shop},data,shop,apiRequest:async(path,{body})=>{
+  requests.push({path,body});
+  return {quote:{...q,...body},balanceMinor:0};
+ },...extra});
+ h.run("proxyShopUi.kind='auto';proxyShopUi.data={...data};proxyShopUi.catalog={locations:[{nodeId:5,monthlyPriceMinor:5000}]};proxyShopDialog.node={open:true}");
+ return {...h,requests,shop};
+}
+test('expired proxy opens a new address quote, shows shortfall and never purchases',async()=>{
+ const h=proxyCheckoutHarness(true);
+ await h.run('proxyShopPrepareQuote()');
+ assert.deepEqual(JSON.parse(JSON.stringify(h.requests)),[{path:'/api/v1/proxy-shop/quote',body:{kind:'replace',nodeId:5,months:1}}]);
+ const html=h.run('proxyShopModalMarkup(shop)');
+ assert.match(html,/Продление недоступно/);
+ assert.match(html,/Для оплаты не хватает 50/);
+ assert.match(html,/name="nodeId"/);
+ assert.doesNotMatch(html,/name="resourceId"|data-ps-kind="renew"/);
+});
+test('active proxy defaults to renewal and switches safely when it expires',async()=>{
+ const h=proxyCheckoutHarness(false);
+ await h.run('proxyShopPrepareQuote()');
+ assert.equal(h.requests[0].body.resourceId,'r1');
+ assert.equal(h.requests[0].body.kind,'renew');
+ h.shop.current.expired=true;
+ assert.doesNotMatch(h.run('proxyShopCheckoutMarkup(shop)'),/data-ps-purchase/);
+ await h.run('proxyShopPrepareQuote()');
+ assert.equal(h.requests[1].body.kind,'replace');
+});
+test('expired proxy cannot bypass subscription, unconnected purchase or uncertain payment',async()=>{
+ for(const guard of ['shop.activePlan=false','shop.candidates=[{expired:false,id:"pending"}]','proxyShopUi.unknown=true']){
+  const h=proxyCheckoutHarness(true);
+  h.run(guard);
+  await h.run('proxyShopPrepareQuote()');
+  assert.equal(h.requests.length,0);
+ }
+});
+test('supplier mismatch during renewal explains options and leaves no payment request',async()=>{
+ const h=proxyCheckoutHarness(false,{apiRequest:async()=>{throw Object.assign(Error('provider'),{code:'PROXY_ORDER_CHANGED'})}});
+ await h.run('proxyShopPrepareQuote()');
+ assert.match(h.run('proxyShopUi.error'),/Купить новый адрес/);
+ assert.equal(h.run('proxyShopUi.request'),null);
+});
