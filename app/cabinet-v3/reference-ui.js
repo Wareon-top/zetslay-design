@@ -117,6 +117,32 @@
     access.setAttribute('aria-label',action+(benefit?' · '+next.name+' · '+benefit:' · '+summary));
   }
 
+  function sidebarPortrait(slot){
+    if(!slot)return;
+    const user=authState.user;
+    if(!user){if(slot.firstChild)slot.replaceChildren();return;}
+    let hash=2166136261;
+    for(const c of String(user.id||user.email||authState.workspace?.id||'')){
+      hash=Math.imul(hash^c.charCodeAt(0),16777619);
+    }
+    const variant=(hash>>>31)?'violet':'blue';
+    const photo=typeof profileState!=='undefined' && profileState.token===authState.token &&
+      typeof safeProfileAvatar==='function' && safeProfileAvatar(profileState.data?.profile?.avatar);
+    const pixels='/app/cabinet-v3/assets/sidebar-pixels.png';
+    const old=slot.firstElementChild;
+    if(old?.getAttribute('src')===(photo||pixels) && old.dataset.variant===variant)return;
+    const img=new Image();
+    img.alt='';
+    img.dataset.variant=variant;
+    const fallback=()=>{
+      img.onerror=null;
+      img.className='zs-pixel-'+variant;
+      img.src=pixels;
+    };
+    if(photo){img.onerror=fallback;img.src=photo;}else fallback();
+    slot.replaceChildren(img);
+  }
+  document.addEventListener('zs-profile-refresh',()=>sidebarPortrait($('.zs-account-trigger .zs-account-initials')));
   function sidebarIdentity(sidebar, currentPlan){
     const email=authState.user?.email||'';
     const name=(typeof profileState!=='undefined'&&profileState.data?.profile?.displayName)||email.split('@')[0]||'Мой профиль';
@@ -124,7 +150,7 @@
     if(account){
       label($('b',account),name);
       label($('small',account),email||'Telegram-аккаунт');
-      label($('.zs-account-initials',account),accountInitials(name));
+      sidebarPortrait($('.zs-account-initials',account));
       account.title='Аккаунт · '+(email||name);
       account.setAttribute('aria-label',account.title);
     }

@@ -3,6 +3,7 @@ const profileState = {token:'',data:null,loading:false,saving:false,error:'',dir
 function resetProfileState() {
   profileState.request++;profileState.authorRequest++;
   Object.assign(profileState,{token:'',data:null,loading:false,saving:false,error:'',dirty:false,avatarDraft:null});
+  document.dispatchEvent(new Event('zs-profile-refresh'));
   const author=document.querySelector('[data-author-page]');if(author)author.innerHTML='';
 }
 function normalizeProfileRoute(view) {return ['telegram','security'].includes(view)?'profile':view;}
@@ -20,6 +21,7 @@ function publicAuthorMarkup(card) {
 }
 function profileField(label,value) {return `<div class="profile-fact"><dt>${label}</dt><dd>${profileEscape(value)}</dd></div>`;}
 function renderProfile(force=false) {
+  document.dispatchEvent(new Event('zs-profile-refresh'));
   const root=document.querySelector('[data-profile]');if(!root)return;
   if(!authState.user){root.innerHTML='';return;}
   if(profileState.token && profileState.token!==authState.token)resetProfileState();

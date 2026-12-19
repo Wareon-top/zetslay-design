@@ -676,3 +676,12 @@
     & .sidebar-nav > .zs-nav-group { --side-row: 40px; }
   }
 }
+
+.zs-account-trigger .zs-account-initials { position:relative; overflow:hidden; }
+.zs-account-trigger .zs-account-initials > img {
+  position:absolute; inset:0; width:100%; height:100%; object-fit:cover; max-width:none;
+}
+.zs-account-trigger .zs-account-initials > img[class^="zs-pixel-"] {
+  width:354.8%; height:177.4%; top:-38%; left:-54.6%;
+}
+.zs-account-trigger .zs-account-initials > img.zs-pixel-violet { left:-187.4%; }
