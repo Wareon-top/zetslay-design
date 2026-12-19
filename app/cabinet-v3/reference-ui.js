@@ -40,6 +40,16 @@
     if(art&&d.emblem){const name=d.emblem.split('/').pop().replace('.webp','');const src=A(name);if(art.getAttribute('src')!==src)art.setAttribute('src',src);}
   }
   // Reuse the host's session, billing, drawer and logout controls.
+  function appearanceButton(full=false){
+    const icon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="9" cy="9" r="2"/><path d="m4 18 4-4 3 3 5-6 5 5"/></svg>';
+    const button=make('button',full?'zs-account-row row':'',full?
+      '<span>'+icon+'</span><span class="row__copy"><strong>Оформление</strong><small>Фон и своё изображение</small></span>'+I('chevron'):
+      icon+'Оформление');
+    button.type='button';
+    button.dataset.appearanceOpen='';
+    button.setAttribute('aria-haspopup','dialog');
+    return button;
+  }
   function setupSidebar(sidebar, foot){
     const trend=$('[data-view-target="analytics"] svg',sidebar);
     if(trend)trend.innerHTML='<path d="M4 19V5m0 14h16M8 14l4-5 3 2 5-6"/>';
@@ -71,6 +81,7 @@
       link.dataset.zsfRoute=route;
       panel.append(link);
     }
+    if(window.ZetSlayAppearance)panel.append(appearanceButton());
     put(panel,foot.querySelector('[data-account-signout]'));
     foot.append(panel);
     const position=()=>{
@@ -302,7 +313,7 @@
   }
   function refresh(){
     if(rendering)return;rendering=true;
-    try{document.body.classList.add('zs-reference');auth();if(!authState.user){$('.zs-account-menu:where([popover])')?.hidePopover?.();activeGroup=null;openGroups.clear();return;}navigation();for(const view of $$('[data-view]'))decorateCover(view);dashboard();billing();panels();profile();catalogue();product();commands();accountLayout();syncModal();}
+    try{window.ZetSlayAppearance?.sync();document.body.classList.add('zs-reference');auth();if(!authState.user){$('.zs-account-menu:where([popover])')?.hidePopover?.();activeGroup=null;openGroups.clear();return;}navigation();for(const view of $$('[data-view]'))decorateCover(view);dashboard();billing();panels();profile();catalogue();product();commands();accountLayout();syncModal();}
     finally{rendering=false;}
   }
   function profile(){
@@ -313,6 +324,7 @@
       const groups=[['Данные аккаунта','Telegram-бот'],['Магазин FunPay','Подписка и баланс'],['Прокси','Безопасность','Поддержка']];aside.replaceChildren();
       const kinds={'Данные аккаунта':'account','Telegram-бот':'telegram','Магазин FunPay':'connection','Подписка и баланс':'subscription','Прокси':'proxy-shop','Безопасность':'security','Поддержка':'support'};
       for(const items of groups){const group=make('div','group zs-account-group');for(const title of items){const row=get(title);if(!row)continue;row.classList.add('row');row.dataset.zsfOpen=kinds[title];$('img',row)?.classList.add('row__art');$('span',row)?.classList.add('row__copy');$('svg:last-child',row)?.classList.add('row__chev');group.append(row);}aside.append(group);}
+      if(window.ZetSlayAppearance)$('.zs-account-group',aside)?.append(appearanceButton(true));
       const account=$('[data-zsf-open="account"] small',aside);label(account,'Имя и подпись в кабинете');
     }
     const store=$('.zs-store-card',main);

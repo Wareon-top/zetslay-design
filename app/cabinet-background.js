@@ -17,7 +17,7 @@
   const cursor = { x:0, y:0, tx:0, ty:0, active:false, strength:0 };
   let width=0, height=0, cell=16, cols=0, rows=0, time=0, ink='#d6c4ba';
   let frame=0, last=null, resizeTimer=0, pageActive=true;
-  const shown = () => pageActive && !document.hidden && !shell.hidden && workspace.getClientRects().length > 0;
+  const shown = () => pageActive && !workspace.hasAttribute('data-wallpaper') && !document.hidden && !shell.hidden && workspace.getClientRects().length > 0;
   const noise = (x,y,t) => (Math.sin(x*1.7+t*.6)+Math.sin(y*2.3-t*.4)+Math.sin((x+y)*1.1+t*.25)+Math.sin(Math.hypot(x-6,y-4)*1.9-t*.7))/8+.5;
 
   function paint(delta=0) {
@@ -70,6 +70,7 @@
   function queueResize(){window.clearTimeout(resizeTimer);resizeTimer=window.setTimeout(()=>{resizeTimer=0;resize();},150);}
   function visibility(){if(shown())resize();else sync();}
   document.addEventListener('visibilitychange',visibility);
+  document.addEventListener('zs-wallpaper',visibility);
   window.addEventListener('resize',queueResize,{passive:true});
   window.addEventListener('pagehide',()=>{pageActive=false;sync();});
   window.addEventListener('pageshow',()=>{pageActive=true;visibility();});
