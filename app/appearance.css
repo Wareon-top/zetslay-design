@@ -61,3 +61,44 @@ dialog.za-editor h2#za-title{margin:0 auto 0 0;font:inherit;font-weight:650;font
 .zs-production.zs-reference .zs-account-row[data-appearance-open] > span:first-child svg{
   width:26px;height:26px;
 }
+
+/* Decorative layer only. Dialogs and popovers remain in the browser top layer. */
+.za-snow {
+  position:fixed; inset:0; z-index:180; overflow:hidden; contain:strict;
+  pointer-events:none; user-select:none; color:#f1f8ff;
+}
+.za-snow * {pointer-events:none}
+.za-snow-preview {position:absolute;inset:0;z-index:2;pointer-events:none;color:#f1f8ff;--fall:clamp(86px,17vh,155px)}
+.za-snow i,.za-snow-preview i {
+  position:absolute; top:-18px; display:block;
+  animation:za-snowfall linear infinite;
+}
+.za-snow i:empty,.za-snow-preview i:empty {background:currentColor;border-radius:50%;box-shadow:0 0 4px #dceaff55}
+.za-snow svg,.za-snow-preview svg,.za-crystal svg {display:block;width:100%;height:100%}
+@keyframes za-snowfall {
+  0% {transform:translate3d(0,0,0)}
+  25% {transform:translate3d(var(--drift),calc(var(--fall,100vh) * 0.25 + 9px),0) rotate(60deg)}
+  50% {transform:translate3d(0,calc(var(--fall,100vh) * 0.5 + 18px),0) rotate(120deg)}
+  75% {transform:translate3d(var(--drift),calc(var(--fall,100vh) * 0.75 + 27px),0) rotate(180deg)}
+  100% {transform:translate3d(0,calc(var(--fall,100vh) * 1.0 + 36px),0) rotate(240deg)}
+}
+@media print,(prefers-reduced-motion:reduce){.za-snow{display:none}}
+.za-editor .za-winter {
+  display:flex; align-items:center; gap:11px; padding:12px; margin:14px 0 0;
+  background:linear-gradient(115deg,#273346,#24262e); border:1px solid #a1ccff25;
+  border-radius:14px; cursor:pointer;
+}
+.za-winter .za-crystal {width:27px;height:27px;color:#b5dcff;flex:none}
+.za-winter strong {display:block;color:white;font-size:14px;font-weight:600;line-height:1.35}
+.za-winter small {display:block;color:#b8c5d6;font-size:12px;margin-top:3px;line-height:1.4}
+.za-editor .za-winter input[type=checkbox] {
+  appearance:none; flex:none; margin:0 0 0 auto; padding:3px; width:42px; height:24px;
+  min-height:0; border:0; border-radius:20px; background:#565c6a; cursor:pointer;
+}
+.za-editor .za-winter input[type=checkbox]:checked {background:#ff904c}
+.za-editor .za-winter input[type=checkbox]::before {
+  content:""; display:block; width:18px; height:18px; border-radius:50%; background:#fff;
+  box-shadow:0 1px 3px #0003; transform:none;
+}
+.za-editor .za-winter input[type=checkbox]:checked::before {transform:translateX(18px)}
+@media(prefers-reduced-motion:no-preference){.za-winter input::before{transition:transform .18s ease}}

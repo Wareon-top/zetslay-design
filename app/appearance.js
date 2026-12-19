@@ -11,7 +11,7 @@
   workspace.prepend(layer);
 
   const themes = {plain:'Стандарт',sunset:'Закат',aurora:'Сияние',iris:'Ирис'};
-  const defaults = () => ({theme:'plain', dim:60, blur:0, zoom:100, x:50, y:50, photo:''});
+  const defaults = () => ({theme:'plain', snow:null, dim:60, blur:0, zoom:100, x:50, y:50, photo:''});
   const account = () => authState.user?.id || null;
   let owner = null, saved = defaults(), draft, editor, revision = 0, pending = false;
   const prefix = 'data:image/jpeg;base64,';
@@ -20,6 +20,7 @@
   function normalize(value) {
     const result = defaults();
     if (!value) return result;
+    if (typeof value.snow === 'boolean') result.snow = value.snow;
     if (value.theme === 'photo' && validPhoto(value.photo)) {
       result.photo = value.photo;
       result.theme = 'photo';
@@ -41,7 +42,7 @@
         try {
           const tx = db.transaction('walls',value ? 'readwrite' : 'readonly');
           const store = tx.objectStore('walls');
-          const op = !value ? store.get(id) : value.theme === 'plain' ? store.delete(id) : store.put(value,id);
+          const op = !value ? store.get(id) : value.theme === 'plain' && value.snow === null ? store.delete(id) : store.put(value,id);
           tx.oncomplete = () => resolve(op.result);
           tx.onabort = () => reject(tx.error);
         } catch (e) { reject(e); }
@@ -68,7 +69,77 @@
     node.style.setProperty('--za-dim',settings.dim/100);
     node.style.setProperty('--za-blur',settings.blur+'px');
   }
+  // Unset follows the local calendar. A deliberate choice overrides the season.
+  function snowEnabled(settings) {
+    if (settings.snow !== null) return settings.snow;
+    const date = new Date();
+    return date.getMonth() === 11 || (date.getMonth() === 0 && date.getDate() <= 15);
+  }
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  const narrow = matchMedia('(max-width: 700px)');
+  const crystal = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 1v22M2.5 6.5l19 11M2.5 17.5l19-11M9 4l3 3 3-3M9 20l3-3 3 3M4 10l4-1-1-4M17 19l-1-4 4-1M4 14l4 1-1 4M17 5l-1 4 4 1"/></svg>';
+  const snow = document.createElement('div');
+  snow.className = 'za-snow';
+  snow.setAttribute('aria-hidden','true');
+  let ready = false;
+  function paintSnow(settings) {
+    const active = ready && owner && owner === account() && snowEnabled(settings) && !motion.matches;
+    const count = narrow.matches ? 24 : 60;
+    if (!active) {
+      snow.remove();
+      if (snow.childElementCount) snow.replaceChildren();
+      return;
+    }
+    if (snow.childElementCount === count) return;
+    const flakes = document.createDocumentFragment();
+    for (let i=0; i<count; i++) {
+      const flake = document.createElement('i');
+      const near = i%5 === 0, depth = Math.random();
+      const size = near ? 8+depth*5 : 1.5+depth*2.7;
+      const duration = (near ? 16 : 24)+Math.random()*15;
+      flake.style.left = ((i+Math.random())/count*100)+'%';
+      flake.style.width = flake.style.height = size+'px';
+      flake.style.opacity = String(.25+depth*.46);
+      flake.style.setProperty('--drift',(Math.random()>.5?1:-1)*(12+Math.random()*40)+'px');
+      flake.style.animationDuration = duration+'s';
+      flake.style.animationDelay = -(duration*((i*.618+Math.random()*.04)%1))+'s';
+      if (near) flake.innerHTML = crystal;
+      flakes.append(flake);
+    }
+    snow.replaceChildren(flakes);
+    workspace.closest('.app-shell').append(snow);
+  }
+  function refreshSnow() {
+    const settings = draft || saved;
+    paintSnow(settings);
+    const preview = editor?.querySelector('.za-snow-preview');
+    if (preview && Boolean(preview.childElementCount) !== snow.isConnected) {
+      preview.replaceChildren();
+      if (snow.isConnected) {
+        for (let n=0; n<12; n++) {
+          const sample = snow.children[n].cloneNode(true);
+          sample.style.left = (n*8+5)+'%';
+          sample.style.animationDuration = (5+n%4)+'s';
+          preview.append(sample);
+        }
+      }
+    }
+    const toggle = editor?.querySelector('[name=snow]');
+    if (toggle) {
+      toggle.checked = snowEnabled(settings);
+      editor.querySelector('[data-snow-description]').textContent = motion.matches
+        ? 'Анимация отключена в настройках устройства'
+        : settings.snow === null ? 'Снег с 1 декабря по 15 января' : settings.snow ? 'Снег включён круглый год' : 'Снег выключен';
+    }
+  }
+  motion.addEventListener?.('change',refreshSnow);
+  narrow.addEventListener?.('change',refreshSnow);
+  document.addEventListener('visibilitychange',()=>{
+    snow.hidden = document.hidden;
+    if (!document.hidden) refreshSnow();
+  });
   function apply(settings) {
+    refreshSnow();
     paint(layer,settings);
     const plain = settings.theme === 'plain';
     if (layer.hidden !== plain) {
@@ -90,16 +161,18 @@
   function sync() {
     const id = account();
     if (id === owner) return;
+    ready = false;
     owner = id;
     saved = defaults();
     close();
     const ticket = revision;
-    loading = id ? storage(id).then(value => {
+    loading = id ? storage(id).catch(()=>null).then(value => {
       if (ticket === revision && id === account()) {
+        ready = true;
         saved = normalize(value);
         apply(saved);
       }
-    }).catch(()=>{}) : Promise.resolve();
+    }) : Promise.resolve();
   }
 
   async function encode(file) {
@@ -144,7 +217,12 @@
     dialog.innerHTML = `
       <header><h2 id="za-title">Оформление кабинета</h2><button type="button" data-cancel aria-label="Закрыть">×</button></header>
       <div class="za-body">
-        <div class="za-preview" aria-hidden="true"><div></div><b>ZetSlay</b></div>
+        <div class="za-preview" aria-hidden="true"><div></div><b>ZetSlay</b><span class="za-snow-preview"></span></div>
+        <label class="za-winter">
+          <span class="za-crystal" aria-hidden="true">${crystal}</span>
+          <span><strong>Новогодняя тема</strong><small data-snow-description id="za-snow-info"></small></span>
+          <input type="checkbox" name="snow" role="switch" aria-label="Новогодняя тема" aria-describedby="za-snow-info">
+        </label>
         <div class="za-themes" role="group" aria-label="Фон">
           ${Object.entries(themes).map(([key,title])=>`<button type="button" data-theme-key="${key}"><i data-wall="${key}"></i>${title}</button>`).join('')}
         </div>
@@ -197,6 +275,11 @@
       render();
     };
     dialog.oninput = e => {
+      if (e.target.name === 'snow') {
+        draft.snow = e.target.checked;
+        refreshSnow();
+        return;
+      }
       if (e.target.type !== 'range') return;
       draft[e.target.name] = e.target.valueAsNumber;
       render();
@@ -209,7 +292,7 @@
       try {
         const photo = await encode(file);
         if (!current()) return;
-        draft = {...defaults(),theme:'photo',photo};
+        draft = {...defaults(),snow:draft.snow,theme:'photo',photo};
         render();
       } catch(e) { if (current()) error.textContent = e.message; }
       finally { if (current()) lock(false); }
