@@ -12,19 +12,19 @@ function harness({href='https://zetslay.pro/app/#guide',clipboard=async()=>{},mi
  let address=new URL(href);
  const context=vm.createContext({document:{querySelector:()=>missing?null:root},URL,history:{replaceState(_a,_b,url){address=new URL(url,address);calls.push(['history',address.href])}},location:{get href(){return address.href},get origin(){return address.origin},get pathname(){return address.pathname}},navigator:{clipboard:{writeText:clipboard}},window:{matchMedia:()=>({matches:true})},setView:(...args)=>calls.push(['route',...args]),fetch:()=>{throw Error('Guides must not fetch private data')}});
  const run=code=>vm.runInContext(code,context);
- run(source);
+ run(source.replace('(()=>{','').replace(/\}\)\(\);\s*$/, ''));
  const search=(query,category='all')=>{context.query=query;context.category=category;return JSON.parse(JSON.stringify(run('kbSearch(query,category)')))};
  const click=(selector,data={})=>listeners.get('click')({target:{closest:s=>s.split(',').map(x=>x.trim()).includes(selector)?{dataset:data}:null}});
  return {run,node,search,context,calls,click,listeners,categories,get href(){return address.href}};
 }
-test('the essential library contains five guides with valid related links',()=>{
- const app=harness(),articles=app.search('');assert.equal(app.node('[data-kb-count]').textContent,'5');assert.equal(app.node('[data-kb-total]').textContent,'5');
- assert.deepEqual(articles.map(a=>a.id),['connect','golden-key','golden-key-android','golden-key-iphone','connection-errors']);
+test('the library includes core, plugin and developer guides with valid related links',()=>{
+ const app=harness(),articles=app.search('');assert.equal(app.node('[data-kb-count]').textContent,String(app.search('').length));assert.equal(app.node('[data-kb-total]').textContent,String(app.search('').length));
+ assert.ok(articles.length>=38);assert.equal(new Set(articles.map(a=>a.id)).size,articles.length);assert.deepEqual(articles.slice(0,5).map(a=>a.id),['connect','golden-key','golden-key-android','golden-key-iphone','connection-errors']);
  for(const article of articles){assert.ok(article.sections.length);for(const id of article.related)assert.ok(articles.some(a=>a.id===id));}
  assert.doesNotMatch(app.node('[data-kb-categories]').innerHTML,/Kosell Rent/);
  assert.equal(app.categories[0].attributes['aria-pressed'],'true');
 });
-test('search finds device guides and connection errors without the removed advanced catalogue',()=>{
+test('search finds device guides and connection errors and installation guides',()=>{
  const app=harness();assert.equal(app.search('proxy_timeout')[0].id,'connection-errors');assert.equal(app.search('Golden Key')[0].id,'golden-key');
  assert.equal(app.search('Android')[0].id,'golden-key-android');assert.equal(app.search('Orion')[0].id,'golden-key-iphone');
  assert.equal(app.search('','keys').length,3);assert.equal(app.search('KOSELL_UNAVAILABLE').length,0);assert.equal(app.run("kbNormalize('ЗАВЕРШЁН')"),'завершен');
@@ -33,7 +33,7 @@ test('search finds device guides and connection errors without the removed advan
 test('search and reset preserve focus and reject unknown categories',()=>{
  const app=harness();app.click('[data-kb-category]',{kbCategory:'keys'});assert.equal(app.node('[data-kb-count]').textContent,'3');
  app.listeners.get('input')({target:{matches:()=>true,value:'нету такого материала'}});assert.match(app.node('[data-kb-results]').innerHTML,/Ничего не найдено/);
- app.click('[data-kb-reset]');assert.equal(app.node('[data-kb-count]').textContent,'5');assert.equal(app.run('kbState.query'),'');assert.equal(app.run('kbState.category'),'all');
+ app.click('[data-kb-reset]');assert.equal(app.node('[data-kb-count]').textContent,String(app.search('').length));assert.equal(app.run('kbState.query'),'');assert.equal(app.run('kbState.category'),'all');
  assert.deepEqual(app.calls.at(-1),['focus','[data-kb-search]']);app.click('[data-kb-category]',{kbCategory:'made-up'});assert.equal(app.run('kbState.category'),'all');
 });
 test('reader and Escape preserve search state without requesting credentials or automation',()=>{
@@ -44,10 +44,10 @@ test('reader and Escape preserve search state without requesting credentials or 
  assert.ok(prevented);assert.equal(app.node('[data-kb-library]').hidden,false);assert.equal(app.node('[data-kb-count]').textContent,'3');assert.equal(new URL(app.href).searchParams.has('kb'),false);
  assert.equal(app.run("kbOpen('<script>')"),false);
 });
-test('old proxy and Telegram links open the concise connection guide; malformed links cannot inject HTML',()=>{
- const app=harness({href:'https://zetslay.pro/app/?kb=proxy#guide'});assert.equal(app.run('kbState.article'),'connect');assert.ok(app.calls.some(c=>c[0]==='route'&&c[1]==='guide'));
- assert.equal(app.run("kbOpen('telegram')"),true);assert.equal(app.run('kbState.article'),'connect');
- const unknown=harness({href:'https://zetslay.pro/app/?kb=%3Cscript%3E#guide'});assert.equal(unknown.run('kbState.article'),null);assert.equal(unknown.node('[data-kb-count]').textContent,'5');
+test('old proxy and Telegram links open their own guides; malformed links cannot inject HTML',()=>{
+ const app=harness({href:'https://zetslay.pro/app/?kb=proxy#guide'});assert.equal(app.run('kbState.article'),'proxy');assert.ok(app.calls.some(c=>c[0]==='route'&&c[1]==='guide'));
+ assert.equal(app.run("kbOpen('telegram')"),true);assert.equal(app.run('kbState.article'),'telegram');
+ const unknown=harness({href:'https://zetslay.pro/app/?kb=%3Cscript%3E#guide'});assert.equal(unknown.run('kbState.article'),null);assert.equal(unknown.node('[data-kb-count]').textContent,String(unknown.search('').length));
  assert.equal(app.run("kbEscape('<img onerror=1>')"),'&lt;img onerror=1&gt;');
 });
 test('copy shares only the guide URL, with a selectable fallback and stale-result isolation',async()=>{
@@ -68,5 +68,26 @@ test('article actions and icons resolve, banners remain outside the reader, and 
  const app=harness();for(const article of app.search('')){app.context.article=article;const markup=app.run('kbAction(article)');assert.doesNotMatch(markup,/data-kosell-buy|data-toggle|data-plugin-id/);}
  for(const name of ['shield','user','help','search','chevron','external'])assert.ok(html.includes(`id="i-${name}"`));
  assert.match(html,/data-video-guide="guide"/);assert.match(html,/data-proxy-invite="guide"/);assert.match(html,/for="kb-search"/);
- app.run("kbOpen('golden-key')");app.click('[data-kb-section]',{kbSection:'1'});assert.equal(app.calls.find(c=>c[0]==='scroll')[2].behavior,'auto');assert.doesNotThrow(()=>harness({missing:true}));
+ app.run("kbOpen('golden-key')");app.click('[data-kb-section]',{kbSection:'1'});assert.equal(app.calls.find(c=>c[0]==='scroll'&&c[2].behavior)[2].behavior,'auto');assert.doesNotThrow(()=>harness({missing:true}));
+});
+
+test('every plugin has one guide, one working illustration and an explicit destination',()=>{
+ const app=harness();
+ const plugins=app.search('','plugins').filter(a=>a.plugin);
+ assert.equal(plugins.length,18);
+ for(const a of plugins){
+  app.context.a=a;
+  const src=app.run('kbCard(a)').match(/<img [^>]+src="([^"]+)"/)?.[1];
+  assert.ok(src&&readFileSync(new URL(src,import.meta.url)).length,a.id);
+  assert.ok(app.run('kbAction(a)').includes('data-view-link="plugins/'+a.plugin+'"'),a.id);
+ }
+});
+test('support queries and filtered exports work without session data',()=>{
+ const app=harness({href:'https://zetslay.pro/app/?session=PRIVATE#guide'});
+ for(const [query,id] of [['не могу купить прокси','proxy'],['почему не приходят деньги','topup'],['массовая витрина','kosell-rent'],['не получается привязать бота','telegram']]){
+  assert.ok(app.search(query).some(a=>a.id===id),query);
+ }
+ const docs=app.run("kbText(kbSearch('','dev'))");
+ assert.match(docs,/telegram.notify/);
+ assert.doesNotMatch(docs,/PRIVATE|kb=golden-key/);
 });

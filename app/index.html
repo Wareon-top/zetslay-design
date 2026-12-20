@@ -39,7 +39,7 @@
       <link rel="stylesheet" href="robux-relay.css?v=20261009-robux-relay">
     <link rel="stylesheet" href="lots.css?v=20261009-inventory-live">
     <link rel="stylesheet" href="plugin-purchase-options.css?v=20261015-service-access">
-  <link rel="stylesheet" href="knowledge-base.css?v=20261025-kb-essential">
+  <link rel="stylesheet" href="knowledge-base.css?v=kb-library-v2">
   <link rel="stylesheet" href="sidebar-trial.css?v=20261216-connect">
   <link rel="stylesheet" href="plugin-shine.css?v=20261011-rarity-beam">
 <link rel="stylesheet" href="learning.css?v=20261022-cabinet-polish">
@@ -395,8 +395,8 @@
 
           <section class="view" data-view="profile" aria-label="Профиль" hidden><div data-profile></div></section>
           <section class="view" data-view="author" aria-label="Карточка автора" hidden><div data-author-page></div></section>
-          <section class="view" data-view="guide" data-knowledge-base data-kb-essential aria-labelledby="guide-title">
-  <header class="kb-heading"><div><span class="kb-kicker">База знаний</span><h1 id="guide-title">Только нужное для старта.</h1><p>Подключение магазина и Golden Key на вашем устройстве.</p></div></header>
+          <section class="view" data-view="guide" data-knowledge-base data-kb-library-v2 aria-labelledby="guide-title">
+  <header class="kb-heading"><div><span class="kb-kicker">База знаний</span><h1 id="guide-title">Инструкции ZetSlay</h1><p>Подключение FunPay, работа с заказами, настройка плагинов и решение проблем.</p></div></header>
   <!-- zetslay-video-guide:guide:start -->
   <section class="video-guide-banner" data-video-guide="guide" aria-labelledby="video-guide-guide-title">
               <div class="video-guide-banner__art" aria-hidden="true"><img src="assets/video-guide-play.svg?v=20261024-video-guide" alt="" width="240" height="176" decoding="async"></div>
@@ -408,16 +408,33 @@
               <a class="video-guide-banner__action" href="https://youtu.be/EHlRSF1kd84?si=x8gIwNopXmyWE4w_" target="_blank" rel="noopener noreferrer" aria-label="Смотреть видео-инструкцию на YouTube (откроется в новой вкладке)"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="m7 4 9 6-9 6Z"/></svg><span>Смотреть инструкцию</span><svg class="video-guide-banner__arrow" aria-hidden="true" viewBox="0 0 20 20"><path d="M5 15 15 5M5 5h10v10"/></svg></a>
             </section>
   <!-- zetslay-video-guide:guide:end -->
-  <section class="ps-invite" data-proxy-invite="guide" aria-label="Прокси от ZetSlay"><div class="ps-invite-visual"><img src="/assets/zetslay-logo.webp?v=20261024-proxy-logo" alt="" width="160" height="160" decoding="async"></div><div class="ps-invite-copy"><header class="ps-invite-header"><h2>Прокси для вашего магазина</h2><p>Купите прокси прямо в ZetSlay. Перед выдачей проверим доступность FunPay.</p></header><button class="ps-invite-close" type="button" data-proxy-invite-dismiss aria-label="Скрыть предложение прокси"><svg aria-hidden="true" viewBox="0 0 16 16"><path d="m4 4 8 8m0-8-8 8"/></svg></button><footer class="ps-invite-footer"><div><strong>Оплата с баланса</strong><span>Без автопродления</span></div><button class="ps-invite-buy" type="button" data-proxy-open>Купить прокси</button></footer></div></section>
-  <div class="kb-search"><svg aria-hidden="true"><use href="#i-search"/></svg><label class="kb-sr-only" for="kb-search">Поиск по инструкциям</label><input id="kb-search" data-kb-search type="search" maxlength="160" autocomplete="off" placeholder="Golden Key, Android, iPhone…"><button type="button" data-kb-clear aria-label="Очистить поиск" hidden><svg aria-hidden="true"><use href="#i-close"/></svg></button></div>
-  <div data-kb-library>
-    <nav class="kb-categories" data-kb-categories aria-label="Темы базы знаний" hidden></nav>
-    <div class="kb-results-heading"><h2 data-kb-results-title>Все инструкции</h2><span role="status" aria-live="polite"><b data-kb-count>5</b> материалов</span></div>
-    <div class="kb-grid" data-kb-results></div>
+  <div class="kd">
+    <div class="kd-search"><svg aria-hidden="true"><use href="#i-search"/></svg><label class="kd-sr" for="kb-search">Поиск по инструкциям и кодам ошибок</label>
+      <input id="kb-search" data-kb-search type="search" maxlength="160" autocomplete="off" placeholder="Найти инструкцию, плагин или код ошибки">
+      <kbd>/</kbd><button type="button" data-kb-clear aria-label="Очистить поиск" hidden>×</button></div>
+    <div data-kb-library>
+      <select aria-label="Выберите тему" data-kb-picker></select>
+      <nav class="kd-categories" data-kb-categories aria-label="Темы базы знаний"></nav>
+      <div class="kd-main">
+        <div class="kd-title"><h2 data-kb-results-title>Все инструкции</h2><b role="status" aria-live="polite" data-kb-count></b>
+          <button type="button" data-kb-download title="Скачать инструкции в формате TXT">Скачать всё</button></div>
+        <div class="kd-fast" data-kb-fast>
+          <button type="button" data-kb-open="first-day"><svg aria-hidden="true"><use href="#i-bolt"/></svg>Быстрый старт</button>
+          <button type="button" data-kb-open="sync">Нет синхронизации</button>
+          <button type="button" data-kb-open="topup">Платёж не пришёл</button>
+        </div>
+        <div data-kb-results></div>
+      </div>
+    </div>
+    <div data-kb-reader hidden></div>
+    <footer class="kd-support"><div><strong>Остались вопросы?</strong><p>Укажите шаг и текст ошибки. Скройте ключи, пароли и данные покупателей.</p></div>
+      <button type="button" data-view-link="support">Открыть поддержку</button>
+      <a href="https://t.me/zetslaysupport" target="_blank" rel="noopener noreferrer">Telegram ↗</a></footer>
+    <small class="kd-sr">Всего инструкций <span data-kb-total></span></small>
   </div>
-  <div data-kb-reader hidden></div>
-  <footer class="kb-support"><span class="kb-icon kb-icon--purple"><svg aria-hidden="true"><use href="#i-chat"/></svg></span><div><strong>Не получилось подключиться?</strong><p>Напишите, на каком шаге возникла ошибка. Ключи и пароли не отправляйте.</p></div><a href="https://t.me/zetslaysupport" target="_blank" rel="noopener noreferrer">Написать поддержке <svg aria-hidden="true"><use href="#i-external"/></svg></a></footer>
-  <p class="kb-bottom-note"><span data-kb-total>5</span> коротких инструкций · обновлено 25 октября 2026</p>
+  <details class="kd-extra"><summary>Прокси для магазина</summary>
+  <section class="ps-invite" data-proxy-invite="guide" aria-label="Прокси от ZetSlay"><div class="ps-invite-visual"><img src="/assets/zetslay-logo.webp?v=20261024-proxy-logo" alt="" width="160" height="160" decoding="async"></div><div class="ps-invite-copy"><header class="ps-invite-header"><h2>Прокси для вашего магазина</h2><p>Купите прокси прямо в ZetSlay. Перед выдачей проверим доступность FunPay.</p></header><button class="ps-invite-close" type="button" data-proxy-invite-dismiss aria-label="Скрыть предложение прокси"><svg aria-hidden="true" viewBox="0 0 16 16"><path d="m4 4 8 8m0-8-8 8"/></svg></button><footer class="ps-invite-footer"><div><strong>Оплата с баланса</strong><span>Без автопродления</span></div><button class="ps-invite-buy" type="button" data-proxy-open>Купить прокси</button></footer></div></section>
+  </details>
   <noscript><p>Для чтения инструкций включите JavaScript. Поддержка: <a href="https://t.me/zetslaysupport">@zetslaysupport</a>.</p></noscript>
 </section>
 
@@ -632,7 +649,7 @@
   <script src="account-security.js?v=43a89e5" defer></script><script src="billing-pricing.js?v=20261217-gemini" defer></script>
   <script src="billing.js?v=20261017-ticket-pilot-catalog" defer></script>
     <script src="plugin-purchase-options.js?v=20261218-launch5" defer></script>
-  <script src="knowledge-base.js?v=20261025-kb-essential" defer></script>
+  <script src="knowledge-base.js?v=kb-library-v2" defer></script>
   <script src="sidebar-trial.js?v=20261216-connect" defer></script>
 <script src="learning.js?v=20261022-cabinet-polish" defer></script>
 <script src="cabinet-demo.js?v=20261022-cabinet-polish" defer></script>
