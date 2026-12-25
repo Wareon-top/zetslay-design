@@ -1,5 +1,6 @@
 """Isolated browser smoke test for the authenticated Starvell pilot. No upstream network."""
-import os, json, time
+import os, json, time, sys, re, subprocess
+server = None
 from pathlib import Path
 from urllib.parse import urlparse, parse_qs
 from playwright.sync_api import sync_playwright
@@ -44,6 +45,9 @@ def respond(route):
         if file.is_dir():file=file/'index.html'
         if file.is_relative_to(root) and file.is_file():return route.fulfill(path=file)
         return route.fulfill(status=404,body="")
+    if server and (path.startswith("/api/v1/marketplaces") or q.get("market")==["starvell"]):
+        response=route.fetch(url=origin+path+("?"+url.query if url.query else ""),max_redirects=0)
+        return route.fulfill(response=response)
     data = api.get(path)
     if path == base+"/connection" and pilot:data=status
     if path == "/api/v1/marketplaces" and pilot:
@@ -100,6 +104,11 @@ with sync_playwright() as pw:
         notice=p.get_by_role("button",name="Понятно",exact=True)
         if notice.count() and notice.first.is_visible():notice.first.click()
     try:
+        if len(sys.argv)>1:
+            server=subprocess.Popen(["node",str(Path(sys.argv[1]).resolve()),str(Path(sys.argv[2]).resolve()),"--serve"],
+                                    stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True)
+            origin=server.stdout.readline().strip()
+            assert re.fullmatch(r"http://127\.0\.0\.1:[0-9]+",origin)
         start()
         p.click(".mm-trigger")
         snap("menu")
@@ -113,8 +122,68 @@ with sync_playwright() as pw:
         p.click(".sv-primary")
         snap("confirm")
         p.click('[data-sv="confirm"]')
-        p.wait_for_selector(".sv-event")
+        p.wait_for_selector(".sv-filters" if server else ".sv-event")
         snap("events")
+        if server:
+            def nav(section):
+                p.click(f'[data-sv-nav="{section}"]')
+            def confirm():
+                p.click('.sv-confirm [data-sv="apply"]')
+                p.wait_for_selector(".sv-feedback.sv-good")
+            nav("orders")
+            p.locator("#sv-panel").get_by_text("SV-1",exact=False).wait_for()
+            nav("messages")
+            p.click(".sv-chat")
+            p.fill(".sv-compose textarea","Заказ готов, спасибо!")
+            snap("write-chat")
+            p.click(".sv-compose button")
+            p.click('[data-sv="dismiss"]')
+            assert p.input_value(".sv-compose textarea")=="Заказ готов, спасибо!"
+            p.click(".sv-compose button")
+            confirm()
+            assert p.locator(".sv-me").count()==1
+            nav("lots")
+            p.click('[data-sv="stars"]')
+            p.click(".sv-edit summary")
+            p.fill('[name="availability"]',"7")
+            p.fill('[name="price"]',"850")
+            snap("write-offer")
+            p.click(".sv-edit button")
+            snap("write-confirm")
+            confirm()
+            assert "Остаток 7" in p.inner_text(".sv-offer")
+            p.fill(".sv-bump input","8")
+            p.click(".sv-bump button")
+            confirm()
+            nav("automation")
+            p.click('[data-sv="add-rule"]')
+            p.fill('[name="keyword"]',"доставка")
+            p.fill('[name="answer"]',"Здравствуйте, {name}! Заказ отправим сразу после оплаты.")
+            p.check('[name="schedule"]')
+            p.fill('[name="gameId"]',"8")
+            p.fill('[name="categoryId"]',"182")
+            snap("write-automation")
+            p.click('[data-task="automation"] .sv-primary')
+            confirm()
+            p.reload(wait_until="networkidle")
+            p.wait_for_selector('[name="keyword"]')
+            assert p.input_value('[name="keyword"]')=="доставка"
+            assert p.is_checked('[name="schedule"]')
+            p.set_viewport_size(dict(width=390,height=844))
+            snap("write-mobile")
+            p.uncheck('[name="schedule"]')
+            p.click('[data-sv="delete-rule"]')
+            p.click('[data-task="automation"] .sv-primary')
+            confirm()
+            assert not p.locator('[name="keyword"]').count()
+            assert not p.is_checked('[name="schedule"]')
+            p.click(".mobile-menu")
+            nav("messages")
+            p.click(".sv-chat")
+            snap("write-phone")
+            assert not errors,errors
+            print("PASS Chrome -> control plane -> SQL -> synthetic Starvell")
+            raise SystemExit(0)
         p.click(".mm-trigger")
         snap("selected")
         p.keyboard.press("Escape")
@@ -124,6 +193,7 @@ with sync_playwright() as pw:
         snap("collapsed")
         p.keyboard.press("Escape")
         p.click('[data-zs-collapse]')
+        assert not p.locator('[data-sv-nav="automation"]').count()
         p.click('[data-sv="thread"]')
         p.wait_for_selector(".sv-me")
         p.click('[data-sv="back"]')
@@ -138,11 +208,13 @@ with sync_playwright() as pw:
                 p.click(".sv-chat")
                 p.wait_for_selector(".sv-bubble")
                 assert "<b>" in p.inner_text(".sv-me")
+                assert not p.locator(".sv-compose").count()
                 snap("thread")
             if key=="lots":
                 p.click('[data-sv="stars"]')
                 p.wait_for_selector(".sv-row")
                 assert "7499" not in p.inner_text("#sv-panel")
+                assert not p.locator(".sv-edit,.sv-bump").count()
                 snap("offers")
         p.reload(wait_until="networkidle")
         p.wait_for_selector('#sv-panel form[data-task="lots"]')
@@ -244,4 +316,7 @@ with sync_playwright() as pw:
         print(errors,p.url,ascii(p.locator("body").inner_text()[:460]))
         raise
     finally:
+        if server:
+            server.stdin.close()
+            server.wait(timeout=10)
         browser.close()

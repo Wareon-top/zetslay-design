@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const base = '/api/v1/marketplaces/starvell';
-  const direct = () => /^#starvell\/(connection|events|orders|messages|lots|manage)$/.test(location.hash);
+  const direct = () => /^#starvell\/(connection|events|orders|messages|lots|manage|automation)$/.test(location.hash);
   // Never flash the legacy dashboard while resolving an authenticated store link.
   if(direct())document.body.dataset.svPending='';
   const $ = s => document.querySelector(s);
@@ -13,7 +13,8 @@
     events: ['Центр событий', 'bell', 'events.read'],
     orders: ['Заказы', 'orders', 'orders.read'],
     messages: ['Сообщения', 'message', 'chats.read'],
-    lots: ['Лоты и товары', 'grid', 'offers.read']
+    lots: ['Лоты и товары', 'grid', 'offers.read'],
+    automation: ['Автоматизация', 'sliders', 'automation.manage']
   };
   const names = {ready:'Подключён', not_connected:'Не подключён', reauth:'Нужен вход',
     initializing:'Подключение', paused:'На паузе', blocked:'Доступ ограничен', unavailable:'Нет связи'};
@@ -40,6 +41,7 @@
     epoch++;
     controller?.abort();
     approval=null;
+    proposal=null;settings=null;inventory=[];
     clearTimeout(expiry);
     through=null;
     panel?.replaceChildren();
@@ -123,6 +125,10 @@
     panel.onclick=click;
     panel.onsubmit=submit;
     panel.onchange=e=>{
+      if(valid(epoch)&&e.target.matches('[name="schedule"]')){
+        const set=e.target.form.querySelector('fieldset');
+        set.disabled=set.hidden=!e.target.checked;
+      }
       if(valid(epoch)&&e.target.matches('.sv-filters select')){filter=e.target.value;offset=0;render();}
     };
     paint();
@@ -164,7 +170,7 @@
     paint();
   }
   function route(value,updateHash) {
-    const match=/^starvell\/(connection|events|orders|messages|lots|manage)$/.exec(value);
+    const match=/^starvell\/(connection|events|orders|messages|lots|manage|automation)$/.exec(value);
     if(!match||!info||!valid(epoch))return false;
     if(window.ZSCabinetFidelity?.closeModal()===false)return true;
     const id=match[1];
@@ -206,7 +212,7 @@
       <h2>Подключить магазин</h2>
       <label for="sv-session">Сессия продавца</label>
       <input id="sv-session" aria-describedby="sv-session-help" type="password" required autocomplete="off" spellcheck="false" autocapitalize="off" maxlength="4096" placeholder="Вставьте значение session">
-      <p id="sv-session-help">Используйте сессию своего аккаунта. Никому её не отправляйте.</p>
+      <p id="sv-session-help">Используйте сессию своего аккаунта. Никому её не отправляйте. После переподключения правила автоматизации потребуется включить заново.</p>
       <div class="sv-actions"><button class="sv-btn sv-primary">Проверить аккаунт</button>${button('cancel','Отмена','sv-flat')}</div>
       <details><summary>Где найти сессию?</summary><ol>
         <li>Войдите в свой магазин на <a href="https://starvell.com/" target="_blank" rel="noopener noreferrer">starvell.com</a> с компьютера. Проверьте, что продажи включены.</li>
@@ -231,6 +237,10 @@
   }
   function issue(err,uncertain=false) {
     const hints={
+      ACTION_UNKNOWN:'Нет подтверждения от Starvell. Проверьте результат на площадке. Повтор заблокирован до проверки в разделе «Автоматизация».',
+      ALREADY_SUBMITTED:'Это действие уже отправлено или ждёт проверки. Откройте «Автоматизация» → «Последние действия».',
+      ACTION_REJECTED:'Starvell отклонил запрос. Проверьте ограничения и параметры магазина.',
+      OFFER_CHANGED:'Товар изменился или больше недоступен. Обновите список и проверьте его заново.',
       AUTH_REJECTED:'Starvell не принял сессию. Войдите заново и скопируйте новое значение.',
       SELLER_DISABLED:'Сначала включите продажи в своём аккаунте Starvell.',
       ACCOUNT_RESTRICTED:'Starvell ограничил доступ. Проверьте статус аккаунта.',
@@ -245,7 +255,7 @@
       SCHEMA:'Формат ответа Starvell изменился. Обратитесь в поддержку.'
     };
     const hint=hints[err?.code]||(uncertain?'Результат операции неизвестен. Сначала обновите состояние магазина.':'Не удалось получить данные. Проверьте подключение и повторите попытку.');
-    shell(stack(`<div role="alert" class="sv-note">${hint}</div><div class="sv-actions">${button('refresh','Обновить состояние','sv-primary')}${button('connection','К подключению','sv-flat')}</div>`));
+    shell(stack(`<div role="alert" class="sv-note">${hint}</div><div class="sv-actions">${button('refresh','Обновить состояние','sv-primary')}${uncertain&&allowed('automation')?button('history','Проверить действия','sv-flat'):button('connection','К подключению','sv-flat')}</div>`));
   }
   async function change(action,body) {
     cancel();
@@ -293,6 +303,141 @@
       empty('Заказов пока нет','Здесь появятся продажи после синхронизации.'))+pager(items.length===50&&offset<1000?offset+50:null),
       'Загруженная часть истории Starvell. Статус «Создан» не подтверждает оплату.',reload());
   }
+  let inventory=[],settings,proposal;
+  const can=feature=>caps.includes(feature);
+  const primary=label=>`<button class="sv-btn sv-primary" type="submit">${label}</button>`;
+  const numeric=(key,value='',attrs='')=>`<input type="text" inputmode="numeric" name="${key}" pattern="[1-9][0-9]{0,14}" value="${esc(value)}" ${attrs}>`;
+  function composer(){
+    return can('messages.send')?`<form class="sv-compose" data-task="send">
+      <textarea name="content" required maxlength="2000" rows="2" placeholder="Написать сообщение" aria-label="Текст сообщения"></textarea>
+      ${primary('Отправить')}</form>`:'';
+  }
+  function editor(o,i){
+    if(!can('offers.edit')||!o.publicId)return '';
+    return `<details class="sv-edit"><summary>Изменить</summary>
+      <form data-task="edit" data-index="${i}">
+        <div class="sv-pair">
+          ${o.priceRaw!=null?`<label>Цена в формате Starvell<input name="price" inputmode="decimal" value="${esc(o.priceRaw)}" required maxlength="24"></label>`:''}
+          ${o.availability!=null?`<label>Остаток<input type="number" name="availability" min="0" max="1000000000" required value="${esc(o.availability)}"></label>`:''}
+        </div>
+        ${typeof o.active==='boolean'?`<label class="sv-toggle"><input type="checkbox" name="active" ${o.active?'checked':''}>В продаже</label>`:''}
+        <p>Цена показана так, как её передаёт Starvell. Сверьте значение на площадке перед изменением.</p>
+        <div class="sv-actions">${primary('Проверить изменения')}</div>
+      </form></details>`;
+  }
+  function bumpForm(data){
+    if(!can('offers.bump')||!data?.items.some(o=>o.active===true))return '';
+    return `<form class="sv-bump" data-task="bump"><label>ID игры ${numeric('gameId','','required')}</label>
+      ${primary('Поднять категорию')}<p>Все ваши предложения в категории № ${esc(category)}. Укажите ID игры из Starvell.</p></form>`;
+  }
+  function keyword(rule={}){
+    return `<div class="sv-rule"><label>Ключевое слово<input name="keyword" maxlength="60" required value="${esc(rule.keyword)}" placeholder="Например, доставка"></label>
+      <label>Ответ<textarea name="answer" required maxlength="800" rows="2" placeholder="Здравствуйте, {name}!">${esc(rule.answer)}</textarea></label>
+      ${button('delete-rule',icon('trash'),'sv-flat','aria-label="Удалить правило"')}</div>`;
+  }
+  const actionNames={edit:'Изменение товара',send:'Сообщение',bump:'Поднятие категории',schedule:'Поднятие по расписанию',reply:'Автоответ'};
+  const results={unknown:'Проверьте на Starvell',reviewed:'Проверено вами',accepted:'Принято Starvell',rejected:'Отклонено'};
+  function automation(data){
+    settings=data;
+    const b=data.bump;
+    const history=data.history.map((item,i)=>`<div class="sv-row"><div>${esc(actionNames[item.kind])}
+      <small>${date(item.createdAt)} · ${esc(item.target.replace(/^chat:/,'чат № ').replace(/^offer:/,'товар № ').replace(/^bump:/,'категория № '))}</small></div><div>${esc(results[item.state])}
+      ${item.state==='unknown'?button('review','Я проверил','sv-link',`data-id="${i}"`):''}</div></div>`).join('');
+    shell(`<form data-task="automation">
+      <div class="sv-card sv-rulebook"><h2>Автоответы</h2>
+      <p>Срабатывает первое совпадение без учёта регистра. Подставьте имя покупателя через <code>{name}</code>. Чтобы отключить ответы, удалите правила и сохраните.</p>
+      <div class="sv-rules">${data.rules.map(keyword).join('')}</div>
+      ${button('add-rule',icon('plus')+' Добавить правило','sv-link')}
+      <p>Проверяем последнее входящее сообщение в 50 недавних чатах. Старые сообщения пропускаем. Не чаще одного автоответа в чат за 5 минут.</p></div>
+      <div class="sv-card sv-rulebook"><label class="sv-toggle"><input type="checkbox" name="schedule" ${b?'checked':''}>Поднимать предложения по расписанию</label>
+      <fieldset class="sv-pair" ${b?'':'disabled hidden'}><label>ID игры${numeric('gameId',b?.gameId,'required')}</label>
+        <label>ID категории${numeric('categoryId',b?.categoryId,'required')}</label>
+        <label>Интервал в минутах<input name="minutes" type="number" required min="15" max="10080" value="${esc(b?.minutes??60)}"></label></fieldset>
+      <p>${b?`Следующая проверка — ${date(data.nextBump)}. `:''}Поднятие относится ко всей категории. Минимальный интервал — 15 минут.</p></div>
+      <div class="sv-actions">${primary('Сохранить настройки')}</div></form>
+      <section class="sv-card sv-rulebook"><h2>Последние действия</h2>${history||'<p>Пока нет отправленных сообщений и изменений товаров.</p>'}</section>`,
+      'Правила работают на сервере, пока подключён магазин и действует подписка.',reload());
+  }
+  function note(message,isError=false){
+    panel.querySelector('.sv-feedback')?.remove();
+    const el=document.createElement('p');
+    el.className='sv-feedback'+(isError?' sv-warning':' sv-good');
+    el.setAttribute('role',isError?'alert':'status');
+    el.textContent=message;
+    panel.querySelector('.sv-title').after(el);
+    el.scrollIntoView({block:'nearest'});
+  }
+  function propose(kind,fields,title,description,label){
+    if(proposal)return;
+    const dlg=document.createElement('dialog');
+    dlg.className='sv-confirm';
+    dlg.setAttribute('aria-labelledby','sv-prompt');
+    dlg.innerHTML=`<h2 id="sv-prompt">${esc(title)}</h2><p>${esc(info.displayName)} · Starvell</p>
+      <div class="sv-preview">${esc(description)}</div><div class="sv-actions">
+      ${button('dismiss','Отмена','','autofocus')}${button('apply',label,'sv-primary')}</div>`;
+    proposal={kind,fields:{...fields,confirm:true,requestId:crypto.randomUUID()},tick:epoch};
+    panel.append(dlg);
+    dlg.onclose=()=>{if(dlg.isConnected){proposal=null;dlg.remove();}};
+    dlg.showModal();
+  }
+  function actionForm(form){
+    const data=new FormData(form);
+    const kind=form.dataset.task;
+    const gameId=Number(data.get('gameId'));
+    if(kind==='send'){
+      const content=data.get('content').trim();
+      if(!content)return note('Введите сообщение.',true);
+      propose(kind,{chatId:peer.id,content},'Отправить сообщение?',`${peer.name} · чат ${peer.id}\n\n${content}`,'Отправить');
+    }else if(kind==='bump'){
+      propose(kind,{gameId,categoryId:Number(category)},'Поднять предложения?',`Игра № ${gameId} · категория № ${category}\nБудут подняты все ваши предложения этой категории.`,'Поднять');
+    }else if(kind==='edit'){
+      const o=inventory[form.dataset.index];
+      if(!o?.publicId)return;
+      const {id,publicId,active,priceRaw,availability}=o;
+      const changes={},lines=[];
+      const price=data.get('price')?.replace(',','.');
+      if(price!=null&&price!==priceRaw){
+        if(!/^(0|[1-9]\d{0,14})(\.\d{1,8})?$/.test(price)||Number(price)<=0)return note('Укажите положительную цену.',true);
+        changes.price=price;lines.push(`Цена Starvell   ${priceRaw} → ${price}`);
+      }
+      if(data.has('availability')&&data.get('availability')!==availability){
+        changes.availability=Number(data.get('availability'));lines.push(`Остаток   ${availability} → ${changes.availability}`);
+      }
+      if(typeof active==='boolean'&&active!==data.has('active')){
+        changes.isActive=!active;lines.push(active?'Снять с продажи':'Вернуть в продажу');
+      }
+      if(!lines.length)return note('Вы пока ничего не изменили.',true);
+      propose(kind,{categoryId:Number(category),publicId,offset,query,changes,expected:{id,active,priceRaw,availability}},
+        'Изменить товар?',`${o.title||'Товар'} · № ${publicId}\n\n${lines.join('\n')}`,'Сохранить');
+    }else if(kind==='automation'){
+      const answers=data.getAll('answer');
+      const rules=data.getAll('keyword').map((keyword,i)=>({keyword:keyword.trim(),answer:answers[i].trim()}));
+      const bump=data.has('schedule')?{gameId,categoryId:Number(data.get('categoryId')),minutes:Number(data.get('minutes'))}:null;
+      propose(kind,{revision:settings.revision,rules,bump},'Сохранить автоматизацию?',
+        `${rules.length?'Автоответы включены. Правил — '+rules.length:'Автоответы отключены'}\n${bump?`Поднимать категорию № ${bump.categoryId} игры № ${gameId} каждые ${bump.minutes} мин.`:'Поднятие по расписанию отключено'}`,'Сохранить');
+    }
+  }
+  async function applyAction(){
+    if(!proposal||!valid(proposal.tick))return;
+    const {kind,fields}=proposal;
+    cancel();
+    const tick=epoch;
+    shell(empty('Проверяем действие…'));
+    try{
+      const data=await get(`${base}/${info.connectionId}/${kind}?generation=${info.generation}`,fields,AbortSignal.timeout(32000));
+      if(!valid(tick))return;
+      if(data?.market!=='starvell'||!same(info,data))throw Error();
+      if(kind==='automation'||kind==='review'){
+        automation(data);note(kind==='review'?'Проверка отмечена. Действие не повторялось.':'Настройки сохранены.');
+      }else{
+        if(data.accepted!==true)throw Error();
+        const current=epoch+1;
+        await render();
+        if(valid(current))note('Starvell принял запрос. Проверьте обновлённые данные.');
+      }
+    }catch(error){if(valid(tick))issue(error,true);}
+  }
+
   function chats({items,nextOffset}) {
     const open=caps.includes('messages.read');
     shell(stack(items.map(c=>`<button type="button" class="sv-row sv-chat" data-sv="chat" data-id="${esc(c.id)}" ${open?'':'disabled'}>
@@ -307,8 +452,8 @@
     shell(stack(`<div class="sv-row">${button('back',peer.event?'← События':'← Чаты','sv-flat')}<strong>${esc(peer.name)}</strong></div>
       <div class="sv-thread">${data.beforeId?button('older','Показать более ранние','',`data-id="${esc(data.beforeId)}"`):''}
       ${items.map(m=>`<article class="sv-bubble ${m.direction==='outgoing'?'sv-me':''}"><small>${m.direction==='outgoing'?'Вы':m.direction==='system'?'Starvell':esc(peer.name)} · ${date(m.createdAt)}</small><div>${preview(m)}</div></article>`).join('')||empty('Пока нет сообщений')}
-      ${data.afterId?button('newer','Показать более новые','',`data-id="${esc(data.afterId)}"`):''}</div>`),
-      'Переписка доступна только для чтения.',reload());
+      ${data.afterId?button('newer','Показать более новые','',`data-id="${esc(data.afterId)}"`):''}</div>${composer()}`),
+      can('messages.send')?'Сообщение отправится после вашего подтверждения.':'Переписка доступна только для чтения.',reload());
     const body=panel.querySelector('.sv-thread');body.scrollTop=body.scrollHeight;
   }
   function lots(data) {
@@ -317,11 +462,12 @@
       <label>Поиск по названию<input name="query" maxlength="150" value="${esc(query)}" placeholder="Все предложения"></label>
       <button class="sv-btn sv-primary">Показать</button></form>
       <div class="sv-suggestion">${button('stars','Звёзды Telegram · 182','sv-flat')}</div>`;
-    const result=data?stack(data.items.map(o=>`<div class="sv-row"><div><strong>${esc(o.title||'Без названия')}</strong>
+    inventory=data?.items||[];
+    const result=data?stack(data.items.map((o,i)=>`<div class="sv-offer"><div class="sv-row"><div><strong>${esc(o.title||'Без названия')}</strong>
       <small>№ ${esc(o.publicId||o.id)} · Остаток ${esc(o.availability??'не указан')}</small></div>
-      <span>${o.active===true?'В продаже':o.active===false?'Снят с продажи':'Статус неизвестен'}</span></div>`).join('')||
+      <span>${o.active===true?'В продаже':o.active===false?'Снят с продажи':'Статус неизвестен'}</span></div>${editor(o,i)}</div>`).join('')||
       empty('Нет подходящих предложений','Проверьте категорию или измените поиск.'))+pager(data.nextOffset):'';
-    shell(form+result,'Укажите категорию Starvell, чтобы увидеть свои предложения.');
+    shell(form+result+bumpForm(data),'Укажите категорию Starvell, чтобы увидеть свои предложения.');
   }
 
   function events(data) {
@@ -363,7 +509,9 @@
       return data;
     };
     try{
-      if(page==='events') {
+      if(page==='automation'){
+        automation(await checked(`${base}/${connectionId}/settings?generation=${generation}`));
+      }else if(page==='events') {
         if(markRead)await checked('/api/v1/events/read?'+eventArgs,markRead);
         const params=new URLSearchParams({kind:filter,offset,...(unread?{unread:'true'}:{})});
         const data=await checked(`/api/v1/events?${eventArgs}&${params}`);
@@ -382,6 +530,7 @@
   function submit(e) {
     e.preventDefault();
     if(!valid(epoch))return;
+    if(['edit','send','automation','bump'].includes(e.target.dataset.task))return actionForm(e.target);
     if(e.target.dataset.task==='preview'){
       const input=panel.querySelector('#sv-session');
       const session=input.value.trim();input.value='';
@@ -400,6 +549,19 @@
     if(!btn||btn.disabled||!valid(epoch))return;
     const {sv,id}=btn.dataset;
     switch(sv) {
+      case 'history':setView('starvell/automation');return;
+      case 'apply':applyAction();return;
+      case 'dismiss':btn.closest('dialog').close();return;
+      case 'review':{
+        const item=settings.history[Number(id)];
+        propose('review',{key:item.key},'Результат проверен?',`${actionNames[item.kind]} · ${date(item.createdAt)}\nПодождите 30 секунд после отправки. Убедитесь на Starvell, что действие выполнено или отклонено. Блокировка будет снята без повтора.`,'Я проверил');return;
+      }
+      case 'delete-rule':btn.closest('.sv-rule').remove();return;
+      case 'add-rule':{
+        const list=panel.querySelector('.sv-rules');
+        if(list.children.length>=10)return note('Можно задать до 10 правил.',true);
+        list.insertAdjacentHTML('beforeend',keyword());list.lastElementChild.querySelector('input').focus();return;
+      }
       case 'funpay':setView('connection');return;
       case 'connection':setView('starvell/connection');return;
       case 'reconnect':cancel();connect();return;
