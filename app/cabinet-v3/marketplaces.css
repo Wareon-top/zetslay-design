@@ -108,7 +108,17 @@ body[data-sv-page="connection"] #sv-panel .sv-wrap,body[data-sv-page="manage"] #
 #sv-panel .sv-chat b{display:block;width:fit-content;margin:4px 0 0 auto;background:var(--accent);color:var(--on-accent);padding:1px 7px;border-radius:14px;font-size:12px}
 
 #sv-panel .sv-compose,#sv-panel .sv-bump{display:flex;align-items:center;gap:12px;padding:14px 0;border-top:1px solid var(--line)}
-#sv-panel .sv-compose textarea,#sv-panel .sv-rule textarea{
+#sv-panel .sv-card.sv-delivery{display:grid;gap:14px;padding:20px;grid-template-columns:minmax(0,1fr)}
+#sv-panel .sv-delivery>.sv-actions{padding:4px 0 0}
+#sv-panel .sv-delivery h2{overflow-wrap:anywhere}
+#sv-panel .sv-delivery :is(h2,p,label){margin:0}
+#sv-panel .sv-delivery label:not(.sv-toggle){display:grid;gap:7px;min-width:0}
+#sv-panel .sv-delivery small{color:var(--accent-text);margin-top:-10px}
+#sv-panel .sv-tools{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding-bottom:14px}
+#sv-panel .sv-tools .sv-edit{padding:0}
+#sv-panel .sv-tools .sv-edit[open]{width:100%}
+#sv-panel .sv-tools .sv-hint{margin:0;font-size:13px}
+#sv-panel .sv-delivery textarea,#sv-panel .sv-compose textarea,#sv-panel .sv-rule textarea{
   resize:vertical;min-height:44px;width:100%;margin:0;box-sizing:border-box;font:inherit;font-weight:420;
   padding:10px 12px;color:var(--text);background:#111114;border:1px solid var(--line-strong);border-radius:10px
 }
@@ -138,7 +148,7 @@ body[data-sv-page="connection"] #sv-panel .sv-wrap,body[data-sv-page="manage"] #
   #sv-panel .sv-rule{position:relative;display:block;padding:0 0 14px;border-bottom:1px solid var(--line)}
   #sv-panel .sv-rule label:first-child{margin-right:44px}
   #sv-panel .sv-rule button{position:absolute;right:0;top:24px;margin:0}
-  #sv-panel .sv-card.sv-rulebook{padding:15px}
+  #sv-panel .sv-card.sv-rulebook,#sv-panel .sv-card.sv-delivery{padding:15px}
   #sv-panel textarea{font-size:16px}
   #sv-panel .sv-bump label{max-width:none;width:100%}
 }
