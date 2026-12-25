@@ -269,18 +269,24 @@
     statObserver=new MutationObserver(run);for(const v of views)statObserver.observe(v,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class']});
   }
   function refresh() {
-    scheduled=false;if(!authState.user){window.ZSCabinetFidelity?.reset();return;}
+    scheduled=false;window.ZSMarkets?.sync();if(!authState.user){window.ZSCabinetFidelity?.reset();return;}
     banners();profile();distribute();pluginPage();billing();stats();syncNav();window.ZSCabinetFidelity?.refresh();
   }
   function schedule() {if(!scheduled){scheduled=true;requestAnimationFrame(refresh);}}
   function installRouting() {
     const host=setView;
     setView=function(value,updateHash=true){
+      if(window.ZSMarkets?.route(value,updateHash)){
+        if(document.body.hasAttribute('data-sv-page')){activeRoute='starvell';syncNav();schedule();}
+        return;
+      }
       const requested = M.route(value);
       const deniedAdmin = requested.view === 'admin' && authState.user &&
         (typeof adminAllowed !== 'function' || !adminAllowed());
       const r = deniedAdmin ? M.route('dashboard') : requested;
-      const oldScope=session();if(window.ZSCabinetFidelity?.closeModal()===false)return;activeRoute=r.view;R.route=r.view;R.sub=r.sub;
+      const oldScope=session();if(window.ZSCabinetFidelity?.closeModal()===false)return;
+      window.ZSMarkets?.leave(r.view);
+      activeRoute=r.view;R.route=r.view;R.sub=r.sub;
       let result;
       if(updateHash)history.replaceState(null,'','#'+r.view+(r.sub?'/'+r.sub:'')+(r.search?'?'+r.search:''));
       if(virtual.has(r.view)){
@@ -319,7 +325,7 @@
     hook('renderAdminPanel',()=>window.ZSReviews?.mountAdmin());
     hook('pluginCatalogFailed',catalogue);hook('renderStoreTools',()=>window.ZSCabinetFidelity?.refresh());
     const hostReset=resetAccountData;resetAccountData=function(...args){
-      window.ZSCabinetFidelity?.reset();window.ZSReviews?.reset();
+      window.ZSMarkets?.reset();window.ZSCabinetFidelity?.reset();window.ZSReviews?.reset();
       for(const id of virtual){const target=$(`[data-view="${id}"] [data-zs-account-content]`);if(target){target.replaceChildren();delete target.dataset.signature;}}
       $$('[data-zs-profile-plugins]').forEach(n=>n.replaceChildren());return hostReset.apply(this,args);
     };
