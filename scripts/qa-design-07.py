@@ -396,14 +396,58 @@ def photo(page, name, full=False):
         )
 
 
+def check_art(current, view):
+    # The plugin hero and author profile are standalone covers.
+    if view.startswith("plugins/"):
+        assert current.locator(".pp-stage").evaluate("""e => {
+            const gal=e.querySelector('.pp-gal'), art=gal.querySelector('img');
+            return getComputedStyle(e,'::before').backgroundImage.includes('cover-sunset.webp')
+                && getComputedStyle(gal).backgroundImage.includes('cover-sunset.webp')
+                && gal.clientWidth>180 && art.clientWidth>100 && art.naturalWidth>0
+                && [...e.querySelectorAll('.zsf-pp-facts > div')].every(x=>x.scrollWidth<=x.clientWidth+1);
+        }"""), view
+    elif view.startswith("authors/"):
+        assert current.locator(".profile-author-card").evaluate(
+            "e=>getComputedStyle(e).backgroundImage.includes('cover-sunset.webp')"
+        )
+    else:
+        assert current.locator(".zs-cover").first.evaluate("""e => {
+            const sky=e.querySelector('.cover__sky'), icon=e.querySelector('.cover__emblem img');
+            const r=e.getBoundingClientRect(), a=icon.parentElement.getBoundingClientRect();
+            const items=e.querySelectorAll('h1, .cover__lead, .cover-chip, button:not([hidden]), .e7-welcome strong');
+            return sky.naturalWidth>0 && icon.naturalWidth>0 && sky.clientWidth>=r.width-2
+                && a.width>0 && a.right<=r.right+1 && a.top>=r.top-1 && a.bottom<=r.bottom+1
+                && (e.closest('.overview') || Math.abs(a.y+a.height/2-r.y-r.height/2)<1)
+                && [...items].every(item=>{
+                    const t=item.getBoundingClientRect();
+                    return !t.width || (t.left>=r.left-1 && t.right<=r.right+1 &&
+                        (t.right<=a.x+1 || t.left>=a.right-1 || t.y>=a.bottom-1 || t.bottom<=a.y+1));
+                });
+        }"""), (view, current.page.viewport_size)
+    if view == "plugins":
+        assert current.locator(".cgroup__head img").first.is_visible()
+        assert current.evaluate("""e => {
+            const tiles=[...e.querySelectorAll('.pcard')];
+            const bg=t=>getComputedStyle(t.querySelector('.pcard__bg')).backgroundImage;
+            return tiles.length>1 && bg(e.querySelector('.plugin-card--auto-gift'))!==bg(e.querySelector('.pcard:not(.plugin-card--auto-gift)'))
+                && tiles.every(t=>{
+                    const b=t.querySelector('.pcard__bg'), badge=t.querySelector('.plugin-card__status');
+                    return b.clientHeight>0 && getComputedStyle(b,'::after').backgroundImage.includes('cover-sunset.webp')
+                        && badge.scrollWidth<=badge.clientWidth+1 && badge.scrollHeight<=badge.clientHeight+1;
+                });
+        }""")
+
+
 def check_page(page, view):
     go(page, view)
     current = page.locator(".view.is-active").first
     assert current.get_attribute("data-view") == {
         "automation": "store-tools",
+        "authors": "author",
         "plugins": "plugin" if "/" in view else "plugins",
     }.get(view.split("/")[0], view.split("/")[0]), view
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth+1"), view
+    check_art(current, view)
     assert page.locator(".e7-wallet").count() == 1
     assert not faults, faults[:2]
 
@@ -456,6 +500,11 @@ def run():
                 p.locator('.e7-jumps [data-zsf-route="' + route + '"]').click()
                 p.wait_for_url("**/#" + route.replace("automation/", "store-tools/"))
             print("Shell, balance and shortcuts passed", flush=True)
+            author = profile["profile"]["authorId"]
+            add(
+                "authors/" + author,
+                dict(displayName="Автор", bio="Описание", memberSince=date),
+            )
             pages = [
                 "dashboard",
                 "orders",
@@ -477,8 +526,13 @@ def run():
                 "connection",
                 "telegram",
                 "security",
+                "documents",
+                "billing/licenses",
+                "plugins/zetslay.stars-relay",
+                "authors/" + author,
             ]
-            for width in [1440, 390, 320, 700, 768, 1024, 1200]:
+            p.mouse.move(0, 0)  # Keep hover effects out of the comparison gallery.
+            for width in [1440, 390, 320, 700, 721, 768, 1024, 1200]:
                 p.set_viewport_size(
                     dict(width=width, height=900 if width > 800 else 844)
                 )
@@ -487,7 +541,13 @@ def run():
                     if width in (1440, 390):
                         photo(
                             p,
-                            route.replace("/", "-") + "-" + str(width),
+                            (
+                                "author"
+                                if route.startswith("authors/")
+                                else route.replace("/", "-")
+                            )
+                            + "-"
+                            + str(width),
                             route == "dashboard",
                         )
                     if route == "dashboard":
@@ -543,6 +603,12 @@ def run():
             assert p.locator(".pcard").count() == 1
             p.locator(".pcard [data-plugin-page-link]").first.click()
             p.wait_for_url("**/#plugins/zetslay.auto-gift")
+            go(p, "plugins")
+            p.locator(".e7-tabs [data-scope=all]").click()
+            p.locator(".plugin-card--auto-gift .plugin-card__cover > a").click(
+                position={"x": 8, "y": 45}
+            )
+            p.wait_for_url("**/#plugins/zetslay.auto-gift")
             go(p, "dashboard")
             p.locator(".mobile-menu").click()
             assert p.locator(".sidebar.is-open").count() == 1
@@ -554,6 +620,13 @@ def run():
             )
             assert p.locator(".overview .e7-sync[data-state=warning]").count() == 1
             photo(p, "delayed-390")
+            go(p, "orders")
+            assert p.locator(
+                ".view.is-active .cover__actions .e7-sync[data-state=warning]"
+            ).is_visible()
+            check_art(p.locator(".view.is-active").first, "orders")
+            p.locator(".view.is-active .e7-sync").click()
+            p.wait_for_url("**/#connection")
             p.goto(
                 "http://127.0.0.1:8127/app/?design=classic#dashboard",
                 wait_until="networkidle",

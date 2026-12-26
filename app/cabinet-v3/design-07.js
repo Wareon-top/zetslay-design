@@ -169,9 +169,9 @@
   }
 
   function catalogue(root) {
-    const search = $('.catalog-search',root);
-    if (!search || $('.e7-tabs',root)) return;
-    search.insertAdjacentHTML('afterend',
+    const actions = $('.view-heading__actions',root);
+    if (!actions || $('.e7-tabs',root)) return;
+    actions.insertAdjacentHTML('beforebegin',
       '<div class="e7-tabs" role="group" aria-label="Подборки плагинов">' +
       '<button type="button" data-scope="all">Каталог</button>' +
       '<button type="button" data-scope="installed">Установленные</button>' +
@@ -242,7 +242,7 @@
     if (!sync) {
       const button = '<button type="button" class="e7-sync" data-zsf-route="connection"><i></i><span></span>' + icon('right') + '</button>';
       if (dashboard) root.insertAdjacentHTML('beforeend',button);
-      else $('.cover__copy',cover).insertAdjacentHTML('beforeend',button);
+      else $('.cover__actions',cover).insertAdjacentHTML('beforeend',button);
       sync = $('.e7-sync',root);
     }
     const timestamp = valid ? formatter.format(at) + ' МСК' : '';
