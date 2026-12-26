@@ -114,12 +114,12 @@
     const plans=window.ZetSlayPricing?.plans||[];
     const index=plans.findIndex(p=>p.id===current.id);
     const next=current.active&&index>=0?plans[index+1]:null;
-    const benefit=next&&upgradeBenefits[next.id];
+    const benefit=!window.ZetSlayDesign07&&next&&upgradeBenefits[next.id];
     const planTitle=planNames[current.id];
-    const title=benefit?'Что даёт «'+next.name+'»?':
+    const title=window.ZetSlayDesign07&&current.active&&planTitle?planTitle:benefit?'Что даёт «'+next.name+'»?':
       current.active&&planTitle?(current.id==='trial_3d'?planTitle:'Тариф «'+planTitle+'»'):'Подписка ZetSlay';
     const until=date(current.expiresAt);
-    const summary=benefit||(current.active?(until?'Действует до '+until:'Подписка активна'):'Выберите тариф для магазина.');
+    const summary=benefit||(current.active?(until?(window.ZetSlayDesign07?'До ':'Действует до ')+until:'Подписка активна'):'Выберите тариф для магазина.');
     const action=benefit?'Улучшить тариф':current.active?'Управлять тарифом':'Выбрать тариф';
     label($('[data-zsf-plan-name]',access),title);
     label($('[data-zsf-plan-summary]',access),summary);
@@ -313,7 +313,9 @@
   }
   function refresh(){
     if(rendering)return;rendering=true;
-    try{window.ZetSlayAppearance?.sync();document.body.classList.add('zs-reference');auth();if(!authState.user){$('.zs-account-menu:where([popover])')?.hidePopover?.();activeGroup=null;openGroups.clear();return;}navigation();for(const view of $$('[data-view]'))decorateCover(view);dashboard();billing();panels();profile();catalogue();product();commands();accountLayout();syncModal();}
+    try{window.ZetSlayAppearance?.sync();document.body.classList.add('zs-reference');auth();if(!authState.user){$('.zs-account-menu:where([popover])')?.hidePopover?.();activeGroup=null;openGroups.clear();return;}navigation();for(const view of $$('[data-view]'))decorateCover(view);dashboard();billing();panels();profile();catalogue();product();commands();accountLayout();syncModal();
+      window.ZetSlayDesign07?.refresh();
+    }
     finally{rendering=false;}
   }
   function profile(){

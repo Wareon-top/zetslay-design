@@ -1,5 +1,6 @@
 /* ZetSlay overview: derived only from the existing read-only content snapshot. */
 const overviewState = { period: 'day', currency: '', mode: 'days', manualMode: false, busy: false, error: '', snapshot: null, chartWidth: 1000, observer: null };
+if (typeof window !== 'undefined' && window.ZetSlayDesign07) overviewState.period = 'week';
 const OVERVIEW_STATUSES = Object.freeze({
   paid: { label: 'Оплачен', color: 'var(--yellow)' },
   processing: { label: 'В работе', color: 'var(--violet)' },
@@ -150,7 +151,14 @@ function overviewChartMarkup(model, mode, availableWidth = 1000) {
   let plot;
   if (dated) {
     const consecutive = (row, index) => index > 0 && Date.parse(row.label) - Date.parse(rows[index - 1].label) === 86400000;
-    const path = rows.map((row, index) => `${consecutive(row, index) ? 'L' : 'M'}${x(index)},${y(row.amount)}`).join(' ');
+    const path = rows.map((row, index) => {
+      if (!consecutive(row, index)) return `M${x(index)},${y(row.amount)}`;
+      if (typeof window !== 'undefined' && window.ZetSlayDesign07) {
+        const mid = (x(index - 1) + x(index)) / 2;
+        return `C${mid},${y(rows[index - 1].amount)} ${mid},${y(row.amount)} ${x(index)},${y(row.amount)}`;
+      }
+      return `L${x(index)},${y(row.amount)}`;
+    }).join(' ');
     const area = `${path} L${x(rows.length - 1)},${base} L${x(0)},${base} Z`;
     plot = `${rows.every((row, index) => !index || consecutive(row, index)) ? `<path d="${area}" class="overview-chart-area"/>` : ''}<path d="${path}" class="overview-chart-line"/>` + rows.map((row, index) => `<circle cx="${x(index)}" cy="${y(row.amount)}" r="4" class="overview-chart-dot"><title>${overviewEscape(describe(row))}</title></circle>`).join('');
   } else {

@@ -16,9 +16,13 @@
   node.dataset.autoRefreshStatus='';
   if(!authState.user||!relevant()){node.textContent='ZetSlay Control';node.removeAttribute('title');return;}
   let label=!subscriptionActive()?'Автообновление доступно с тарифом':selectedStore()?.status!=='connected_read_only'?'Подключите магазин':!visible()?'Автообновление на паузе':ui.error||['retrying','blocked','disabled'].includes(ui.health?.status)?'Обновление задерживается':!loaded()?'Ожидаем данные FunPay':'Автообновление включено';
-  const stale=loaded()&&Date.now()-Date.parse(state.storeContent.observedAt)>180000;
+  const stale=loaded()&&Date.now()-Date.parse(state.storeContent.observedAt)>(window.ZetSlayDesign07?.staleAfterMs ?? 180000);
   if(allowed()&&stale&&visible())label='Данные давно не обновлялись';
   node.textContent=label;
+  window.ZetSlayDesign07?.snapshot({
+    delayed:allowed()&&(stale||!!ui.error||['retrying','blocked','disabled'].includes(ui.health?.status)),
+    offline:navigator.onLine===false
+  });
   node.title=[loaded()?'Данные FunPay от '+new Date(state.storeContent.observedAt).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})+' МСК':'',allowed()?'Проверяем новые данные каждые 15 секунд. Синхронизация FunPay выполняется сервером в фоне.':'',ui.error].filter(Boolean).join('\n');
  }
  function schedule(){stop();status();if(!allowed()||!visible()||!relevant())return;

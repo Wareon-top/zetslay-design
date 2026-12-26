@@ -2250,7 +2250,10 @@ function pluginCatalogRarityRank(plugin) {
 
 function filterPluginCatalog(plugins, filter = {}) {
   const query = String(filter.query || '').trim().toLocaleLowerCase('ru-RU');
-  const list = plugins.filter(p => (!filter.cat || filter.cat === 'all' || p.category === filter.cat) &&
+  const list = plugins.filter(p =>
+    (filter.scope !== 'installed' || p.installed) &&
+    (filter.scope !== 'free' || pluginCatalogPrice(p) === 0) &&
+    (!filter.cat || filter.cat === 'all' || p.category === filter.cat) &&
     (!query || `${p.name || ''} ${p.description || ''}`.toLocaleLowerCase('ru-RU').includes(query)));
   const collator = new Intl.Collator('ru', { numeric: true, sensitivity: 'base' });
   const byName = (a, b) => collator.compare(String(a.name || ''), String(b.name || ''));

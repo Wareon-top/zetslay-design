@@ -1,0 +1,276 @@
+/* Stage 07. Only presentation changes. The host owns routes, access, snapshots and money. */
+(() => {
+  'use strict';
+  if (document.body.dataset.design !== '07' || new URLSearchParams(location.search).get('design') === 'classic') return;
+  if (!getComputedStyle(document.body).getPropertyValue('--zs-design-ready').trim()) return;
+
+  const paths = {
+    "book": "M12 6C9 4 6 4 2 4v14q6 0 10 2 4-2 10-2V4c-4 0-7 0-10 2Zm0 0v14",
+    "wallet": "M20 6H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h15V6ZM3 8V6a2 2 0 0 1 1.6-2L16 2v4M20 11h-5v4h5",
+    "plus": "M12 5v14M5 12h14",
+    "orders": "M5 3h14v18l-3-1.6L12 21l-4-1.6L5 21ZM9 8h6M9 12h6M9 16h3",
+    "chat": "M4 4h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H9l-5 3v-3H3V5a1 1 0 0 1 1-1Z",
+    "box": "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
+    "stock": "m3 7 9-5 9 5v10l-9 5-9-5Zm0 0 9 5 9-5m-9 5v10M8 4l9 5",
+    "controls": "M3 6h3m4 0h11M3 12h11m4 0h3M3 18h4m4 0h10M8 4v4m8 2v4m-7 2v4",
+    "plug": "M8 3v5m8-5v5M6 8h12v3a6 6 0 0 1-12 0ZM12 17v4",
+    "chart": "M3 3v17h18M7 14l4-5 4 2 6-7",
+    "bell": "M6 10a6 6 0 1 1 12 0c0 3 1 5 2 6v1H4v-1c1-1 2-3 2-6M10 20a2.5 2.5 0 0 0 4 0M12 2v2",
+    "right": "m9 6 6 6-6 6",
+    "bot": "M4 7h16a1 1 0 0 1 1 1v11H3V8a1 1 0 0 1 1-1ZM12 3v4M8 12v2m8-2v2M1 11v4m22-4v4",
+    "proxy": "M9 18H6a3 3 0 1 1 0-6h12a3 3 0 0 0 0-6h-3M5 6a3 3 0 1 0 6 0 3 3 0 1 0-6 0ZM13 18a3 3 0 1 0 6 0 3 3 0 1 0-6 0Z",
+    "top": "M6 18 18 6M6 6h12v12",
+  };
+
+  const $ = (selector, root = document) => root.querySelector(selector);
+  const icon = key => `<svg class="e7-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="${paths[key]}"/></svg>`;
+  // Only constant templates go into this helper. Values from stores and accounts use textContent.
+  const link = (route, key, title, tail = '') =>
+    `<button type="button" data-zsf-route="${route}">${icon(key)}<span>${title}</span>${tail}</button>`;
+  const text = (node, value) => {
+    if (node && node.textContent !== value) node.textContent = value;
+  };
+  const jumps = [
+    ['orders', 'orders', 'Заказы'], ['messages', 'chat', 'Сообщения'],
+    ['lots', 'box', 'Лоты и товары'], ['automation/warehouse', 'stock', 'Склад и выдача'],
+    ['automation/scenarios', 'controls', 'Автоматизация'], ['plugins', 'plug', 'Плагины'],
+    ['analytics', 'chart', 'Аналитика'], ['events', 'bell', 'События']
+  ];
+  const connections = [
+    ['connection', 'stock', 'FunPay'], ['telegram', 'bot', 'Telegram-бот'], ['proxy-shop', 'proxy', 'Прокси']
+  ];
+  function wallet() {
+    const current = typeof paymentsUi !== 'undefined' && paymentsUi.scope === paymentsScope() && !paymentsUi.error;
+    const value = current ? paymentsUi.data?.balanceMinor : null;
+    return Number.isSafeInteger(value) ? paymentsMoney(value) : '—';
+  }
+  let balanceGeneration;
+  function shell() {
+    // Bootstrap the same scoped wallet once, including sessions restored after script load.
+    if (typeof paymentsLoad === 'function' && balanceGeneration !== sessionGeneration) {
+      balanceGeneration = sessionGeneration;
+      if (paymentsUi.scope !== paymentsScope() || (!paymentsUi.data && !paymentsUi.loading)) {
+        void paymentsLoad().then(() => { if (authState.token) refresh(); });
+      }
+    }
+    const actions = $('.topbar__actions');
+    if (!actions) return;
+    if (!$('.e7-wallet', actions)) {
+      $('.notification-button', actions)?.insertAdjacentHTML('beforebegin',
+        `<button class="e7-guide" type="button" aria-label="База знаний" title="База знаний" data-zsf-route="guide">${icon('book')}</button>`);
+      actions.insertAdjacentHTML('beforeend',
+        `<button class="e7-wallet" type="button" data-zsf-route="billing/balance" title="Баланс ZetSlay">${icon('wallet')}<strong></strong>${icon('plus')}</button>`);
+    }
+    const balance = $('.e7-wallet', actions);
+    const value = wallet();
+    text($('strong', balance), value);
+    balance.setAttribute('aria-label', 'Баланс ZetSlay ' + value + '. Перейти к платежам');
+    const plan = authState.workspace?.plan;
+    const tile = $('.sidebar .nav__access');
+    if (tile) {
+      const id = plan?.active && ['start','growth','pro','maximum'].includes(plan.id) ? plan.id : '';
+      tile.dataset.tier = id;
+      if (id && !$('.e7-gem', tile)) tile.insertAdjacentHTML('afterbegin','<img class="e7-gem" alt="">');
+      const gem = $('.e7-gem', tile);
+      if (gem && !id) gem.remove();
+      if (id && gem.dataset.tier !== id) {
+        gem.dataset.tier = id;
+        gem.src = `/app/cabinet-v3/assets/plans/plan-${id}.png`;
+      }
+    }
+  }
+
+  function buildHome(root) {
+    const copy = $('.zs-cover .cover__copy', root);
+    const grid = $('.overview-grid[data-reference]', root);
+    if (!copy || !grid) return;
+    const refresh = $('[data-overview-refresh]', root);
+    if (refresh && !refresh.title) refresh.title = 'Обновить данные';
+    if (!$('.e7-welcome', copy)) {
+      copy.insertAdjacentHTML('afterbegin', `<div class="e7-welcome">
+        <span class="e7-shop"></span><strong role="heading" aria-level="1"></strong><span class="e7-today"></span>
+        <div class="e7-actions">${link('orders','orders','Заказы')}${link('messages','chat','Сообщения')}</div>
+      </div>`);
+    }
+    if ($('.e7-jumps', grid)) return;
+    const chevron = icon('right');
+    $('.overview-revenue', grid).insertAdjacentHTML('afterend', `
+      <section class="e7-panel e7-jumps"><h2>Быстрые переходы</h2>
+        <div>${jumps.map(([id, key, label]) => link(id, key, label, chevron)).join('')}</div>
+      </section>
+      <section class="e7-panel e7-links"><h2>Подключения</h2>
+        ${connections.map(([id, key, label]) => link(id, key, label, '<small></small>' + chevron)).join('')}
+      </section>
+      <section class="e7-panel e7-balance"><h2>Баланс ZetSlay ${icon('wallet')}</h2><strong></strong>
+        <div class="e7-actions"><button type="button" data-e7-topup>${icon('plus')}Пополнить</button>
+          <button type="button" data-zsf-route="billing/plans">Тарифы</button></div>
+      </section>`);
+    $('[data-e7-topup]', grid).addEventListener('click', () => {
+      // The payment dialog belongs to the billing view. Let it own focus and form validation.
+      const owner = sessionGeneration;
+      setView('billing/balance');
+      requestAnimationFrame(() => {
+        if (owner !== sessionGeneration || !authState.token) return;
+        const opener = $('.view.is-active[data-billing] [data-billing-open="topup"]');
+        if (opener?.getClientRects().length && !opener.disabled) opener.click();
+      });
+    });
+    const targets = ['finance','orders','analytics','messages'];
+    root.querySelectorAll('.overview-stat').forEach((stat, index) => {
+      if (!targets[index] || $('.e7-metric', stat)) return;
+      stat.insertAdjacentHTML('beforeend', `<button type="button" class="e7-metric" data-zsf-route="${targets[index]}">${icon('top')}</button>`);
+      $('.e7-metric', stat).setAttribute('aria-label', 'Открыть раздел · ' + $('h2',stat).textContent);
+    });
+  }
+
+  const formatter = new Intl.DateTimeFormat('ru-RU', {timeZone:'Europe/Moscow',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+  const plural = new Intl.PluralRules('ru');
+  function today() {
+    const source = state.storeContent;
+    const cacheKey = [sessionGeneration,overviewDayKey(Date.now()),source?.observedAt,overviewState.currency].join('/');
+    if (source && lastDay.get(source)?.key === cacheKey) return lastDay.get(source).value;
+    const value = todaySummary(buildOverview(source,overviewState.currency,{period:'day'}));
+    if (source) lastDay.set(source,{key:cacheKey,value});
+    return value;
+  }
+  const lastDay = new WeakMap();
+  function todaySummary(model) {
+    if (!model.loaded) return 'Ждём первую синхронизацию с FunPay.';
+    if (model.periodUnavailable) return 'У части заказов нет даты. Проверьте историю продаж.';
+    if (!model.count) return 'Сегодня новых заказов пока нет.';
+    const word = ({one:'заказ',few:'заказа',many:'заказов'})[plural.select(model.count)] || 'заказов';
+    const sum = model.totalMinor != null && model.count === model.moneyOrders.length
+      ? ' на ' + overviewMoney(model.totalMinor, model.currency) : '';
+    return `Сегодня ${model.count} ${word}${sum}.`;
+  }
+  function home(root, store, ok, delayed) {
+    buildHome(root);
+    const welcome = $('.e7-welcome', root);
+    if (!welcome) return;
+    const hour = Number(formatter.format(new Date()).split(':')[0]);
+    const greet = hour < 5 ? 'Доброй ночи' : hour < 12 ? 'Доброе утро' : hour < 18 ? 'Добрый день' : 'Добрый вечер';
+    const name = typeof profileState !== 'undefined' && profileState.token === authState.token
+      ? profileState.data?.profile?.displayName?.trim() : '';
+    const display = name && name.length <= 22 ? ', ' + name : '';
+    text($('.e7-shop',welcome), ok ? (store.displayName || 'Магазин') + ' · FunPay' : 'ZetSlay · FunPay');
+    text($('strong',welcome), ok ? greet + display + '!' : 'Подключите магазин');
+    text($('.e7-today',welcome), !ok ? 'Здесь появятся продажи, заказы и сообщения покупателей.'
+      : delayed ? 'Показаны данные последней синхронизации.' : today());
+    welcome.dataset.connected = String(ok);
+    text($('.e7-balance strong',root), wallet());
+    const proxy = typeof managedProxyUi !== 'undefined' && managedProxyUi.token === authState.token
+      ? managedProxyUi.data?.current : null;
+    const expiry = Date.parse(proxy?.expiresAt);
+    const proxyText = !store?.proxyConfigured ? 'Настроить' : proxy && typeof proxyShopExpired === 'function' && proxyShopExpired(proxy)
+      ? 'Срок истёк' : Number.isFinite(expiry) ? 'До ' + new Date(expiry).toLocaleDateString('ru-RU',{timeZone:'Europe/Moscow'}) : 'Настроен';
+    const values = [ok ? store.displayName || 'Подключён' : 'Проверить',
+      state.onboarding?.telegram?.linked ? 'Подключён' : 'Настроить', proxyText];
+    root.querySelectorAll('.e7-links small').forEach((node, i) => text(node, values[i]));
+  }
+
+  function catalogue(root) {
+    const search = $('.catalog-search',root);
+    if (!search || $('.e7-tabs',root)) return;
+    search.insertAdjacentHTML('afterend',
+      '<div class="e7-tabs" role="group" aria-label="Подборки плагинов">' +
+      '<button type="button" data-scope="all">Каталог</button>' +
+      '<button type="button" data-scope="installed">Установленные</button>' +
+      '<button type="button" data-scope="free">Бесплатные</button></div>');
+    const tabs = $('.e7-tabs',root);
+    const paint = () => tabs.querySelectorAll('button').forEach(button =>
+      button.setAttribute('aria-pressed',String((state.pluginFilter.scope || 'all') === button.dataset.scope)));
+    paint();
+    tabs.addEventListener('click', event => {
+      const button = event.target.closest('button');
+      if (!button) return;
+      state.pluginFilter.scope = button.dataset.scope;
+      paint();
+      renderPlugins();
+    });
+  }
+
+  function orders(root) {
+    const filters = $('.orders-page-controls', root);
+    if (!filters || $('.e7-filters',root)) return;
+    filters.id = 'e7-order-options';
+    const toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.className = 'e7-filters';
+    toggle.innerHTML = icon('controls');
+    toggle.setAttribute('aria-label','Валюта и сортировка');
+    toggle.setAttribute('aria-controls',filters.id);
+    toggle.setAttribute('aria-expanded','false');
+    toggle.addEventListener('click', () => {
+      toggle.setAttribute('aria-expanded',String(toggle.getAttribute('aria-expanded') !== 'true'));
+    });
+    filters.before(toggle);
+    root.addEventListener('click', event => {
+      if (!event.target.closest('[data-orders-reset-filters],[data-orders-period]')) return;
+      requestAnimationFrame(() => {
+        const active = $('[data-orders-period][aria-pressed=true]',root);
+        if (!active) return;
+        const pane = active.parentElement;
+        const x = active.getBoundingClientRect().left - pane.getBoundingClientRect().left;
+        if (x < 0 || x + active.offsetWidth > pane.clientWidth) pane.scrollLeft += x - 6;
+      });
+    });
+  }
+
+  const staleAfterMs = 180000;
+  let health = {};
+  const syncedViews = new Set(['dashboard','orders','messages','lots','finance']);
+  function refresh() {
+    if (!authState.user || !authState.token) return;
+    shell();
+    const root = $('.view.is-active[data-view]');
+    if (root?.dataset.view === 'plugins') catalogue(root);
+    if (root?.dataset.view === 'orders') orders(root);
+    if (!root || !syncedViews.has(root.dataset.view)) return;
+    const store = selectedStore();
+    const ok = store?.status === 'connected_read_only';
+    const inventory = root.dataset.view === 'lots' && typeof lotsPageState !== 'undefined' &&
+      lotsPageState.inventory?.storeId === String(store?.id) && lotsPageState.inventory;
+    const at = Date.parse(inventory?.observedAt || state.storeContent?.observedAt);
+    const valid = Number.isFinite(at);
+    const current = health.store === store?.id && Object.is(health.at,at) && health.generation === sessionGeneration;
+    const delayed = ok && (navigator.onLine === false || (current && health.delayed) || (valid && Date.now() - at > staleAfterMs));
+    const dashboard = root.dataset.view === 'dashboard';
+    if (dashboard) home(root,store,ok,delayed);
+    const cover = $(':scope > .zs-cover',root);
+    if (!cover) return;
+    let sync = $('.e7-sync',root);
+    if (!sync) {
+      const button = '<button type="button" class="e7-sync" data-zsf-route="connection"><i></i><span></span>' + icon('right') + '</button>';
+      if (dashboard) root.insertAdjacentHTML('beforeend',button);
+      else $('.cover__copy',cover).insertAdjacentHTML('beforeend',button);
+      sync = $('.e7-sync',root);
+    }
+    const timestamp = valid ? formatter.format(at) + ' МСК' : '';
+    const when = valid && overviewDayKey(at) !== overviewDayKey(Date.now())
+      ? new Date(at).toLocaleDateString('ru-RU',{timeZone:'Europe/Moscow',day:'numeric',month:'short'}) + ' ' + timestamp : timestamp;
+    const label = !ok ? 'Проверить подключение' : navigator.onLine === false ? 'Нет сети' :
+      delayed ? 'Обновление задерживается' : valid ? 'Данные на ' + when : 'Ожидаем данные FunPay';
+    sync.dataset.state = !ok || delayed ? 'warning' : valid ? 'ok' : 'waiting';
+    text($('span',sync),label + (delayed && valid ? ' · ' + when : ''));
+    sync.title = 'Открыть настройки подключения FunPay';
+    const footer = $('[data-order-dialog] footer > span',root);
+    if (footer) text(footer,'FunPay · ' + $('span',sync).textContent);
+    const chat = $('.messages-page-chat-header',root);
+    if (chat) {
+      if (!$('.e7-chat-age',root)) chat.insertAdjacentHTML('afterend','<small class="e7-chat-age"></small>');
+      const age = $('.e7-chat-age',root);
+      text(age,$('span',sync).textContent);
+      age.dataset.state = sync.dataset.state;
+    }
+    if (dashboard && delayed && cover.nextElementSibling !== sync) cover.after(sync);
+    if (dashboard && !delayed && root.lastElementChild !== sync) root.append(sync);
+  }
+  document.body.classList.add('zs2');
+  window.ZetSlayDesign07 = {
+    refresh, staleAfterMs,
+    snapshot({delayed}) {
+      health = { delayed, store:selectedStore()?.id, at:Date.parse(state.storeContent?.observedAt), generation:sessionGeneration };
+      refresh();
+    }
+  };
+})();
