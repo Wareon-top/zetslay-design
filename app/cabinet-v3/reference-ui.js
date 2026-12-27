@@ -384,8 +384,17 @@
       if(subs.length)tag(panel);else{for(const child of panel.children)if(child.dataset.zsfPane!=='settings')child.dataset.zsfPane='settings';kinds.add('settings');}}
     const available=productTabs.filter(([k])=>k==='about'?!!about:k==='needs'?!!needs:k==='reviews'?!!reviews:kinds.has(k)),id=R()?.route||'';
     let selected=tabsByPlugin.get(id);if(!available.some(([k])=>k===selected))selected='about';
-    const signature=available.map(([k])=>k).join(',');
+    const polished=document.body.classList.contains('zs2');
+    if(polished){
+      productContents(root);
+      for(const [key,title] of [['about','Описание'],['needs','Разрешения']]){
+        const idx=available.findIndex(([k])=>k===key);
+        if(idx!==-1)available[idx]=[key,title];
+      }
+    }
+    const signature=available.map(([k])=>k).join(',')+(polished?':09':'');
     if(nav.dataset.zsfTabs!==signature){nav.dataset.zsfTabs=signature;nav.replaceChildren(...available.map(([k,label])=>{const b=make('button','tab',label);b.type='button';b.id='zs-pp-tab-'+k;b.dataset.zsfProductTab=k;b.setAttribute('role','tab');return b;}));}
+    if(polished)productSettings(hero,nav);
     nav.classList.add('tabs');nav.setAttribute('role','tablist');nav.setAttribute('aria-label','Разделы плагина');
     for(const b of $$('[data-zsf-product-tab]',nav)){const on=b.dataset.zsfProductTab===selected;b.setAttribute('aria-selected',String(on));b.tabIndex=on?0:-1;}
     const visible=selected==='about'?[about]:selected==='needs'?[needs]:selected==='reviews'?[reviews]:panels;
@@ -423,12 +432,140 @@
   document.addEventListener('input',event=>{const row=event.target.closest?.('[data-tools-command-rows] > .tools-command');if(row&&$('.zsf-cmd-row',row))commandSummary(row);});
   // Browser validation cannot focus a folded field: open the row first.
   document.addEventListener('invalid',event=>{const row=event.target.closest?.('[data-tools-command-rows] > .tools-command');if(row)commandFold(row,true);},true);
+  // Keep the host controls and their listeners. The page can refresh while a seller
+  // is reading the purchase terms, so keep the disclosure and its open state.
+  function productOverview(hero,plugin,rarity){
+    const card=$('.pp-card',hero),action=$('.plugin-page-action',hero);
+    const toggle=action&&$('[data-plugin-id]',action);
+    if(!toggle||toggle.dataset.pluginId!==plugin.id)return;
+    const model=pluginPurchaseModel(plugin),ws=authState.workspace;
+    const allowed=subscriptionPluginAllowed(plugin.id),locked=model.available&&!allowed;
+    const owned=ws?.pluginLicenses?.includes(plugin.id)===true;
+    const promo=!owned&&!!globalThis.zsGeminiOffer?.active(plugin.id);
+    const free=model.amount===0&&model.available;
+    if(!card.hasAttribute('data-overview')){
+      card.dataset.overview='';
+      const tags=$('.plugin-page-tags',hero);
+      if(rarity&&tags){
+        if(tags.firstElementChild?.textContent==='Плагин')tags.firstElementChild.remove();
+        const badge=make('span','pp-rarity');
+        badge.dataset.rank=rarity.key;
+        badge.textContent=rarity.label;
+        tags.prepend(badge);
+      }
+      const access=make('div','pp-access','<span aria-hidden="true"></span><strong></strong>');
+      access.setAttribute('role','status');
+      action.prepend(access);
+      const plans=make('a','button button--primary pp-plans','Выбрать тариф');
+      plans.href='#billing/plans';
+      toggle.before(plans);
+      const options=$('.plugin-purchase-options',action);
+      if(options){
+        const terms=make('details','pp-terms','<summary><span></span><strong></strong></summary>');
+        terms.append(options);
+        card.append(terms);
+      }
+    }
+    const access=$('.pp-access',action),plans=$('.pp-plans',action);
+    const current=ws?.plan?.id,minimum=model.plan?.name;
+    let copy='';
+    if(locked){
+      copy=owned?'Лицензия куплена. Нужен платный тариф'
+        :promo?'Для акции нужен действующий тариф'
+        :free?'Бесплатно с тарифа «Старт»'
+        :minimum?'Доступен с тарифа «'+minimum+'»':'Проверьте условия доступа';
+    }else if(model.available){
+      copy=owned?'Бессрочная лицензия активна'
+        :promo?'Входит в тариф до конца акции'
+        :free?'Бесплатно на вашем тарифе'
+        :current==='trial_3d'?'Доступен в пробный период'
+        :planNames[current]?'Входит в тариф «'+planNames[current]+'»':'Входит в ваш тариф';
+    }
+    show(access,!!copy);
+    label($('strong',access),copy);
+    if(card.dataset.access!==(locked?'locked':'included')){
+      card.dataset.access=locked?'locked':'included';
+      html($('span',access),locked?icon('lock'):icon('check'));
+    }
+    show(plans,locked);
+    if(allowed&&toggle.title==='Не входит в действующий тариф')toggle.removeAttribute('title');
+    const status=$('.plugin-page-tags .plugin-page-status',hero);
+    if(model.available&&plugin.active&&status){
+      const paused=locked?'Приостановлен':pluginDisplayStatus(plugin)[0];
+      if(status.textContent!==paused)status.replaceChildren(make('i',''),document.createTextNode(paused));
+    }
+    const terms=$('.pp-terms',card);
+    if(!terms)return;
+    // A licence can arrive from another tab, without a new page render.
+    const variant=[owned,promo,owned&&locked].join('/');
+    if(terms.dataset.variant!==variant){
+      if(terms.dataset.variant) $('.plugin-purchase-options',terms).outerHTML=pluginPurchaseOptionsMarkup(plugin);
+      terms.dataset.variant=variant;
+      terms.open=promo;
+    }
+    const purchasable=model.available&&!!$('[data-plugin-buy]',terms);
+    label($('summary span',terms),promo?'Условия акции':purchasable?'Бессрочная лицензия':owned?'Условия лицензии':'Условия доступа');
+    label($('summary strong',terms),purchasable?model.price:'');
+  }
+
+  // One index for both layouts. Only move it at the breakpoint, never clone links.
+  const compactArticle=matchMedia('(max-width: 899px)');
+  function productContents(root){
+    if(!root||!document.body.classList.contains('zs2'))return;
+    const about=$('[data-zsf-role="about"]',root),aside=$('.plugin-page-sidebar',root);
+    if(!about||!aside)return;
+    const intro=$('.plugin-detail-content--intro',about);
+    const lead=$('.plugin-page-heading p',root)?.textContent.trim();
+    if(intro?.nextElementSibling&&lead&&intro.textContent.trim()===lead)show(intro,false);
+    const toc=$('.plugin-detail-toc',root);
+    if(!toc)return;
+    let fold=$('.pp-index',about);
+    if(compactArticle.matches){
+      if(!fold){
+        fold=make('details','pp-index','<summary>Содержание</summary>');
+        about.prepend(fold);
+      }
+      put(fold,toc);
+    }else if(fold){
+      aside.prepend(toc);
+      fold.remove();
+    }
+  }
+  compactArticle.addEventListener('change',()=>productContents($('[data-plugin-page]')));
+
+  function productSettings(hero,nav){
+    const toggle=$('.plugin-page-action [data-plugin-id]',hero);
+    const settings=$('[data-zsf-product-tab="settings"]',nav);
+    let link=$('.pp-settings',hero);
+    const native=$('.plugin-page-settings, .gm-links',hero);
+    const active=toggle&&state.plugins.find(p=>p.id===toggle.dataset.pluginId)?.active;
+    if(native&&active&&native.nextElementSibling!==toggle)toggle.before(native);
+    if(!active||!settings||native){
+      link?.remove();return;
+    }
+    if(!link){
+      link=make('button','button button--primary pp-settings',icon('gear')+'Открыть настройки');
+      link.type='button';
+      link.addEventListener('click',()=>{
+        const tab=$('[data-zsf-product-tab="settings"]',nav);
+        if(!tab)return;
+        tab.click();
+        tab.focus({preventScroll:true});
+        tab.scrollIntoView({block:'start',inline:'nearest'});
+      });
+      toggle.before(link);
+    }
+    show(link,!$('.pp-plans:not([hidden])',hero));
+  }
   // Handoff fact strip from catalogue data the host already has: rarity, installed in this cabinet, catalogue price.
   function productFacts(hero){
     const info=$('.pp-info',hero),route=typeof parsePluginPageRoute==='function'?parsePluginPageRoute(location.hash.slice(1)):null;
     const plugin=typeof state!=='undefined'&&route?state.plugins.find(p=>p.id===route.id):null;
     let box=$('.zsf-pp-facts',hero);if(!info||!plugin){box?.remove();return;}
     const rarity=typeof pluginRarity==='function'?pluginRarity(plugin):null;
+    if(document.body.classList.contains('zs2')&&typeof pluginPurchaseModel==='function'&&typeof subscriptionPluginAllowed==='function'){
+      productOverview(hero,plugin,rarity);return;
+    }
     const facts=[rarity&&[rarity.label,'редкость'],[plugin.installed?'Установлен':'Не установлен','в кабинете'],[plugin.price||'—','в каталоге']].filter(Boolean);
     const html=facts.map(([v,l])=>`<div><strong>${E(v)}</strong><span>${E(l)}</span></div>`).join('');
     if(!box){box=make('div','zsf-pp-facts');box.setAttribute('role','list');$('.plugin-page-heading',info)?.after(box);}

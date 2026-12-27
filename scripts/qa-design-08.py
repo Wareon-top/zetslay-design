@@ -50,6 +50,11 @@ def shot(p, name):
 
 def keyboard_modal(p, view, text, modal, name):
     qa["go"](p, view)
+    if name == "purchase":
+        disclosure = p.locator(".view.is-active .pp-terms:not([open]) > summary")
+        if disclosure.count():
+            disclosure.focus()
+            p.keyboard.press("Enter")
     button = p.locator(".view.is-active button:visible").filter(has_text=text).first
     button.focus()
     p.keyboard.press("Enter")
@@ -90,6 +95,16 @@ def check_products(p):
             assert root.locator("[data-zsf-product-tab=about]").count() == 1, view
             assert root.locator("[data-zsf-product-tab=reviews]").count() == 1, view
             assert root.locator("[role=tab][aria-selected=true]").count() == 1, view
+            assert (
+                root.locator(
+                    ".pp-card[data-overview] .plugin-page-status:visible"
+                ).count()
+                == 1
+            ), view
+            assert root.locator(".pp-gal img").evaluate("""img=>{
+                const a=img.getBoundingClientRect(), g=img.parentElement.getBoundingClientRect();
+                return a.left>=g.left-1 && a.right<=g.right+1 && a.top>=g.top-1 && a.bottom<=g.bottom+1;
+            }"""), (view, w)
             checked.append(item["id"])
         results["products"][w] = checked
         passed(f"{len(checked)} products at {w}px")

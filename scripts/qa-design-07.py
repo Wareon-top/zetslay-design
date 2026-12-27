@@ -323,7 +323,8 @@ def setup(pw, preview=False):
     p = ctx.new_page()
     p.on("pageerror", lambda e: faults.append(str(e)))
     p.set_default_timeout(5000)
-    p.goto("http://127.0.0.1:8127/app/#dashboard", wait_until="networkidle")
+    # Allow for cold startup with concurrent engines. Interaction checks still use 5 s.
+    p.goto("http://127.0.0.1:8127/app/#dashboard", wait_until="networkidle", timeout=20000)
     agree = p.get_by_role("button", name="Понятно", exact=True)
     if agree.count() and agree.first.is_visible():
         agree.first.click()
