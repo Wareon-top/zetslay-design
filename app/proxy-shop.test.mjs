@@ -179,3 +179,23 @@ test('supplier mismatch during renewal explains options and leaves no payment re
  assert.match(h.run('proxyShopUi.error'),/Купить новый адрес/);
  assert.equal(h.run('proxyShopUi.request'),null);
 });
+
+test('expired lease has a single purchase entry before diagnostics and no renewal advice',()=>{
+ const h=proxyCheckoutHarness(true);
+ h.run(managedSource);
+ const html=h.run('managedProxyMarkup(shop)');
+ assert.match(html,/Срок истёк/);
+ assert.match(html,/Купите новый адрес/);
+ assert.doesNotMatch(html,/Запросите продление|Продление, история|подтверждён поставщиком/);
+ assert.equal(html.match(/data-proxy-open/g)?.length,1);
+ assert.ok(html.indexOf('data-proxy-open')<html.indexOf('class="mp-checks"'));
+});
+test('renewal does not advertise an unrelated catalogue price or location',async()=>{
+ const h=proxyCheckoutHarness(false);
+ h.run("proxyShopUi.catalog={locations:[{nodeId:33,country:'ES',monthlyPriceMinor:9900}]}");
+ await h.run('proxyShopPrepareQuote()');
+ const html=h.run('proxyShopModalMarkup(shop)');
+ assert.match(html,/name="resourceId"/);
+ assert.doesNotMatch(html,/99[\s ]*₽|Испания|ps-modal-product/);
+ assert.match(html,/name="confirmed" required/);
+});

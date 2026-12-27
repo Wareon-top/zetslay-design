@@ -110,7 +110,8 @@ test('token-only registration opens the separate password screen and never reads
   assert.equal(c.run('connectionStep'),1);
   assert.equal(c.modal.querySelector('[name="botToken"]'),null);
   assert.match(c.modal.querySelector('.connect-modal__body').innerHTML,/Токен уже сохранён/);
-  assert.equal(c.buttons()[1].getAttribute('aria-label'),'2. Создание пароля доступа к боту. Текущий этап');
+  assert.equal(c.buttons()[1].querySelector('.connection-step__label').textContent,'Пароль');
+  assert.equal(c.buttons()[1].getAttribute('aria-label'),'2 Пароль. Создание пароля доступа к боту. Текущий этап');
   c.modal.querySelector('[name="botPassword"]').value='NewBotPassword123';
   c.modal.querySelector('[name="botPasswordConfirm"]').value='NewBotPassword123';
   c.context.apiRequest=async(path,options)=>{calls.push({path,options});return path.endsWith('/password')?{configured:true}:{state:'telegram_link_pending',telegram:{botConfigured:true,passwordRequired:true,passwordConfigured:true},funPay:{}};};
@@ -121,6 +122,7 @@ test('token-only registration opens the separate password screen and never reads
   assert.equal(calls[2].path,'/api/v1/onboarding');
   assert.equal(c.run('connectionStep'),1);
   assert.equal(c.modal.querySelector('[name="botPassword"]'),null);
+  assert.equal(c.buttons()[1].querySelector('.connection-step__label').textContent,'Привязка');
   assert.match(c.modal.querySelector('.connect-modal__body').innerHTML,/Привязка Telegram/);
 });
 test('unfinished password setup resumes without asking for the token and cannot jump to keys',async()=>{

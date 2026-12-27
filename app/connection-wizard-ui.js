@@ -87,16 +87,19 @@ function connectionWizardPresentationModel({ live, snapshot, step, frontier, loa
     const model = getModel();
     const item = model.steps[model.current];
     modal.dataset.connectionPhase = connectionLoading ? 'loading' : connectionLoadFailed ? 'failed' : connectionResetTarget ? 'reset' : connectionBusy ? 'busy' : connectionError ? 'error' : 'ready';
+    summary.classList.toggle('is-routine', model.status === 'Настройка подключения');
     body.setAttribute('aria-busy', String(Boolean(connectionBusy || connectionLoading)));
     if (progress.children.length !== model.steps.length) {
-      progress.innerHTML = model.steps.map((entry, index) => `<button type="button" class="connection-step" data-connection-step="${index}"><span class="connection-step__circle"></span><span class="connection-step__label">${entry.label}</span></button>`).join('');
+      progress.innerHTML = model.steps.map((entry, index) => `<button type="button" class="connection-step" data-connection-step="${index}"><span class="connection-step__circle"></span> <span class="connection-step__label"></span></button>`).join('');
     }
     progress.querySelectorAll('[data-connection-step]').forEach((button, index) => {
       const entry = model.steps[index];
       button.disabled = !entry.enabled;
       button.classList.toggle('is-current', entry.current);
       button.classList.toggle('is-saved', entry.complete);
-      button.setAttribute('aria-label', `${index + 1}. ${entry.title}${entry.complete ? '. Выполнено' : entry.current ? '. Текущий этап' : entry.enabled ? '. Доступно' : '. Пока недоступно'}`);
+      button.querySelector('.connection-step__label').textContent = entry.label;
+      const name = entry.label === entry.title ? entry.title : `${entry.label}. ${entry.title}`;
+      button.setAttribute('aria-label', `${index + 1} ${name}${entry.complete ? '. Выполнено' : entry.current ? '. Текущий этап' : entry.enabled ? '. Доступно' : '. Пока недоступно'}`);
       if (entry.current) button.setAttribute('aria-current', 'step'); else button.removeAttribute('aria-current');
       button.querySelector('.connection-step__circle').innerHTML = entry.complete ? svg('check') : String(index + 1);
     });
