@@ -85,7 +85,7 @@ function orderRowsMarkup(rows) {
     const initials = Array.from(order.buyer).slice(0, 2).join('').toLocaleUpperCase('ru-RU');
     const id = order.id.startsWith('#') ? order.id : `#${order.id}`;
     return `<tr>
-      <td class="orders-page-order-cell" data-label="Заказ / товар"><button class="orders-page-order" type="button" data-order-open="${overviewEscape(order.id)}" aria-label="Посмотреть заказ ${overviewEscape(id)}"><strong>${overviewEscape(id)}</strong><span title="${overviewEscape(order.product)}">${overviewEscape(order.product)}</span></button></td>
+      <td class="orders-page-order-cell" data-label="Заказ / товар"><button class="orders-page-order" type="button" data-order-open="${overviewEscape(order.id)}" aria-label="Посмотреть заказ ${overviewEscape(id)} ${overviewEscape(order.product)}"><strong>${overviewEscape(id)}</strong> <span title="${overviewEscape(order.product)}">${overviewEscape(order.product)}</span></button></td>
       <td class="orders-page-buyer-cell" data-label="Покупатель"><div class="orders-page-buyer"><span class="orders-page-avatar orders-page-avatar--${orderBuyerTone(order.buyer)}" aria-hidden="true">${overviewEscape(initials)}</span><span><strong title="${overviewEscape(order.buyer)}">${overviewEscape(order.buyer)}</strong><small>FunPay</small></span></div></td>
       <td data-label="Статус"><span class="orders-page-status orders-page-status--${order.status}"><i aria-hidden="true"></i>${meta.label}</span></td>
       <td class="orders-page-amount" data-label="Сумма"><strong>${overviewEscape(overviewMoney(order.amount, order.currency))}</strong></td>

@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 
+const legalScript=readFileSync(new URL('./index.html',import.meta.url),'utf8').match(/<script src="(legal-cabinet(?:-\d{8})?\.js)(?:\?[^"]*)?"/)?.[1];
+assert.ok(legalScript,'cabinet loads a legal module');
 function fixture(file) {
  const status={isConnected:true,textContent:''};
  const ctx=vm.createContext({
@@ -26,7 +28,7 @@ test('invalid security list never replaces the profile model and loading can ret
 });
 
 for (const admin of [false,true]) test('invalid legal list is recoverable, admin='+admin,async()=>{
- const f=fixture('./legal-cabinet.js'),key=admin?'admin':'data';
+ const f=fixture(legalScript),key=admin?'admin':'data';
  await f.run('loadLegalRequests('+admin+')');
  assert.equal(f.run('legalUi.'+key),null);
  assert.ok(f.status.textContent);

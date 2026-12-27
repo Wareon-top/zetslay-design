@@ -42,6 +42,8 @@ test('overview distinguishes a missing snapshot from a synced empty shop', () =>
   const app = harness();
   app.render({ orders: [] });
   assert.equal(app.node('[data-overview-orders]').textContent, '—');
+  assert.match(app.node('[data-overview-chart]').innerHTML, /Ожидаем первую синхронизацию/);
+  app.render({ orders: [] }, false);
   assert.match(app.node('[data-overview-chart]').innerHTML, /Начните с подключения/);
   app.render();
   assert.equal(app.node('[data-overview-orders]').textContent, '0');

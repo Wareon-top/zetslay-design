@@ -696,3 +696,34 @@ body.zs2.zs-production.zs-reference .workspace {
     pointer-events: none;
   }
 }
+
+/* Keep small labels legible on raised panels and the selected chat row. */
+body.zs2 :is([data-overview-refund-currency], .overview-refund-key span,
+  [data-billing-updated], .billing-store-details > p,
+  .inventory-stat small, .inventory-footer label, [data-lots-range], [data-lots-page-label],
+  .messages-page-preview, [data-messages-recipient]) { color: var(--e-weak) !important; }
+body.zs2 .mp-warning { color: var(--e-warning) !important; }
+body.zs2 .payments-dialog form label.payments-consent {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: flex-start;
+  gap: 10px;
+}
+body.zs2 .payments-dialog .payments-consent input[type="checkbox"] {
+  flex: 0 0 18px;
+  width: 18px !important;
+  height: 18px !important;
+  margin: 2px 0 0;
+  accent-color: var(--e-brand);
+}
+body.zs2 .priority-panel .priority-amount-input input {
+  background: transparent !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+body.zs2 .priority-panel .priority-amount-input:focus-within {
+  outline: 2px solid var(--e-ring);
+  outline-offset: 2px;
+}
+body.zs2 .workspace-switcher .store-portrait__fallback[data-initials]::before { content: attr(data-initials); }

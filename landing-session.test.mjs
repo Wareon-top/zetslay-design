@@ -13,4 +13,15 @@ function clientFixture(blocked=false){const events=new Map(),requests=[],writes=
  const c=vm.createContext({Date,Math,Set,Object,AbortSignal,sessionStorage:{getItem(){if(blocked)throw Error('blocked');return 'legacy';},removeItem(key){if(blocked)throw Error('blocked');writes.push(['remove',key]);}},localStorage:{setItem(key,value){if(blocked)throw Error('blocked');writes.push([key,value]);}},BroadcastChannel:class{constructor(){channel=this;}postMessage(value){channelMessages.push(value)}},window:{addEventListener:(name,fn)=>events.set(name,fn)},fetch:async(url,options)=>{requests.push([url,options]);return {ok:true,json:async()=>({data:{authenticated:true}})}}});vm.runInContext(client,c);return {c,events,requests,writes,channelMessages,get channel(){return channel;},api:c.window.ZetSlaySession};}
 test('client works with blocked storage; restores via bounded credentials-included request without persistent JS tokens',async()=>{for(const blocked of [false,true]){const f=clientFixture(blocked);assert.equal(f.api.legacyToken(),blocked?'':'legacy');f.api.clearLegacy();await f.api.restore('https://api.zetslay.pro/');assert.equal(f.requests[0][0],'https://api.zetslay.pro/api/v1/auth/resume');assert.equal(f.requests[0][1].credentials,'include');assert.equal(f.requests[0][1].headers.authorization,undefined);f.api.notify('login');assert.ok(!JSON.stringify(f.writes).includes('Bearer'));}});
 test('broadcast and storage fallbacks deduplicate the same public notification and never contain a token',()=>{const f=clientFixture(),seen=[];f.api.subscribe(type=>seen.push(type));f.api.notify('logout');const value=f.channelMessages[0];f.channel.onmessage({data:value});f.events.get('storage')({key:'zetslay_auth_event',newValue:JSON.stringify(value)});assert.deepEqual(seen,['logout']);assert.deepEqual(Object.keys(value).sort(),['id','type']);});
-test('actual HTML loads session helper before cabinet; header, mobile menu and final CTA each have cabinet alternatives',()=>{const app=readFileSync(new URL('./app/index.html',import.meta.url),'utf8'),html=readFileSync(new URL('./index.html',import.meta.url),'utf8');assert.ok(app.indexOf('../session-client.js?')<app.indexOf('src="app.js?'));assert.equal((html.match(/data-session-cabinet/g)||[]).length,3);assert.equal((html.match(/data-session-guest/g)||[]).length,5);assert.match(html,/name="zetslay-api-base-url"/);});
+test('session helper loads first and all landing entry points have cabinet alternatives',()=>{
+  const app=readFileSync(new URL('./app/index.html',import.meta.url),'utf8');
+  const html=readFileSync(new URL('./index.html',import.meta.url),'utf8');
+  assert.match(app, /\.\.\/session-client\.js\?[^"]*"[\s\S]*src="app\.js\?/);
+  // The legacy installer fixture updates its hero link in place. V2 has a separate final CTA.
+  const legacy=html.includes('class="wave-footer__cta"') && !html.includes('class="zl-');
+  if(legacy) assert.match(html, /<a data-session-start [^>]+>/);
+  else assert.match(html, /<a class="zl-btn zl-btn--dark" data-session-cabinet href="app\/" hidden>/);
+  assert.equal((html.match(/data-session-cabinet/g)||[]).length,legacy?2:3);
+  assert.equal((html.match(/data-session-guest/g)||[]).length,5);
+  assert.match(html,/name="zetslay-api-base-url"/);
+});

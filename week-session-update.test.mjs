@@ -1,5 +1,5 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {mkdtempSync,mkdirSync,readFileSync,writeFileSync,rmSync,existsSync,readdirSync} from 'node:fs';import {tmpdir} from 'node:os';import {join} from 'node:path';import {spawnSync} from 'node:child_process';
-const base=new URL('./',import.meta.url).pathname;
+import test from 'node:test';import assert from 'node:assert/strict';import {mkdtempSync,mkdirSync,readFileSync,writeFileSync,rmSync,existsSync,readdirSync} from 'node:fs';import {tmpdir} from 'node:os';import {join} from 'node:path';
+import {base,testUpdater} from './scripts/updater-fixture.mjs';
 function run(failure=''){
  const tmp=mkdtempSync(join(tmpdir(),'zs-week-session-ui-'));
  try{
@@ -11,7 +11,7 @@ function run(failure=''){
   writeFileSync(join(bin,'mv'),header+`if(process.env.FAIL_STEP==='install'&&a.at(-1)==='session-client.js')process.exit(1);renameSync(a.at(-2),a.at(-1));`,{mode:0o755});
   if(failure==='shape')writeFileSync(join(site,'app/app.js'),original['app/app.js'].replace('async function restoreSession()','async function unknownSession()'));
   const before=readFileSync(join(site,'app/app.js'),'utf8');
-  const result=spawnSync('bash',[join(base,'deploy/update-week-session-ui.sh')],{encoding:'utf8',env:{...process.env,PATH:bin+':'+process.env.PATH,SOURCE_ROOT:base,ZETSLAY_SITE_DIR:site,ZETSLAY_BACKUP_DIR:backups,ZETSLAY_WEEK_SESSION_DESIGN_REVISION:'pinned',FAIL_STEP:failure}});
+  const result=testUpdater('deploy/update-week-session-ui.sh',{...process.env,SOURCE_ROOT:base,ZETSLAY_SITE_DIR:site,ZETSLAY_BACKUP_DIR:backups,ZETSLAY_WEEK_SESSION_DESIGN_REVISION:'pinned',FAIL_STEP:failure});
   const files=Object.fromEntries(Object.keys(original).map(name=>[name,readFileSync(join(site,name),'utf8')]));
   return {...result,files,original,before,newHelper:existsSync(join(site,'session-client.js')),newLanding:existsSync(join(site,'landing-session.js')),backups:readdirSync(backups),locked:existsSync(join(site,'.zetslay-week-session-update.lock'))};
  }finally{rmSync(tmp,{recursive:true,force:true});}

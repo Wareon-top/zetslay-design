@@ -10,6 +10,7 @@
     <link rel="stylesheet" href="styles.css?v=20261002-proxy-auth">
     <link rel="stylesheet" href="overview.css?v=20261219-home">
     <link rel="stylesheet" href="orders.css?v=20261015-orders-periods">
+    <link rel="stylesheet" href="priority-orders.css?v=20261226-08">
     <link rel="stylesheet" href="plugin-page.css?v=20261003-plugin-page">
     
     <link rel="stylesheet" href="confirm-reminder.css?v=20261003-reminder-settings">
@@ -98,7 +99,7 @@
   <link rel="stylesheet" href="/app/gemini-offer.css?v=launch5">
   <script defer src="/app/gemini-offer.js?v=launch5" data-start="1797583440000"></script>
 <link rel="stylesheet" href="appearance.css?v=winter1">
-<link rel="stylesheet" href="cabinet-v3/design-07.css?v=20261226-2">
+<link rel="stylesheet" href="cabinet-v3/design-07.css?v=20261226-08">
 </head>
   <body data-design="07">
     <svg class="icon-sprite" aria-hidden="true">
@@ -145,8 +146,8 @@
         </div>
 
         <div class="workspace-switcher workspace-switcher--single" aria-label="Подключённый магазин">
-          <span class="workspace-switcher__avatar" data-selected-store-avatar>FP</span>
-          <span><small>Ваш магазин FunPay</small><strong data-selected-store-name>Подключите аккаунт</strong></span>
+          <span class="workspace-switcher__avatar" aria-hidden="true" data-selected-store-avatar>FP</span>
+          <span><small>Ваш магазин FunPay</small> <strong data-selected-store-name>Подключите аккаунт</strong></span>
         </div>
 
         <nav class="sidebar-nav">
@@ -222,7 +223,7 @@
                 <h2 id="video-guide-dashboard-title">Как автоматизировать FunPay?</h2>
                 <p class="video-guide-banner__description">Подключите магазин с нуля: Telegram-бот, Golden Key, прокси и первый плагин — в одной видео-инструкции.</p>
               </div>
-              <a class="video-guide-banner__action" href="https://youtu.be/EHlRSF1kd84?si=x8gIwNopXmyWE4w_" target="_blank" rel="noopener noreferrer" aria-label="Смотреть видео-инструкцию на YouTube (откроется в новой вкладке)"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="m7 4 9 6-9 6Z"/></svg><span>Смотреть инструкцию</span><svg class="video-guide-banner__arrow" aria-hidden="true" viewBox="0 0 20 20"><path d="M5 15 15 5M5 5h10v10"/></svg></a>
+              <a class="video-guide-banner__action" href="https://youtu.be/EHlRSF1kd84?si=x8gIwNopXmyWE4w_" target="_blank" rel="noopener noreferrer" aria-label="Смотреть инструкцию на YouTube (откроется в новой вкладке)"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="m7 4 9 6-9 6Z"/></svg><span>Смотреть инструкцию</span><svg class="video-guide-banner__arrow" aria-hidden="true" viewBox="0 0 20 20"><path d="M5 15 15 5M5 5h10v10"/></svg></a>
             </section>
             <!-- zetslay-video-guide:dashboard:end -->
             <section class="ps-invite" data-proxy-invite="dashboard" aria-label="Прокси от ZetSlay"><div class="ps-invite-visual"><img src="/assets/zetslay-logo.webp?v=20261024-proxy-logo" alt="" width="160" height="160" decoding="async"></div><div class="ps-invite-copy"><header class="ps-invite-header"><h2>Прокси для вашего магазина</h2><p>Купите прокси прямо в ZetSlay. Перед выдачей проверим доступность FunPay.</p></header><button class="ps-invite-close" type="button" data-proxy-invite-dismiss aria-label="Скрыть предложение прокси"><svg aria-hidden="true" viewBox="0 0 16 16"><path d="m4 4 8 8m0-8-8 8"/></svg></button><footer class="ps-invite-footer"><div><strong>Оплата с баланса</strong><span>Без автопродления</span></div><button class="ps-invite-buy" type="button" data-proxy-open>Купить прокси</button></footer></div></section>
@@ -314,7 +315,7 @@
             <section class="orders-page-panel" aria-labelledby="orders-list-title">
               <header class="orders-page-panel__heading"><div><h2 id="orders-list-title">Список заказов</h2><span data-orders-list-total>Данные магазина</span></div><button class="orders-page-reset" type="button" data-orders-reset-filters hidden>Сбросить фильтры <svg><use href="#i-close"/></svg></button></header>
               <div class="orders-page-toolbar">
-                <label class="orders-page-search"><svg aria-hidden="true"><use href="#i-search"/></svg><input type="search" data-orders-search placeholder="Заказ, товар или покупатель" aria-label="Поиск заказов" autocomplete="off" maxlength="256"></label>
+                <label class="orders-page-search"><svg aria-hidden="true"><use href="#i-search"/></svg><input type="search" data-orders-search placeholder="Поиск заказов" aria-label="Поиск заказов по номеру, товару или покупателю" title="По номеру, товару или покупателю" autocomplete="off" maxlength="256"></label>
                 <div class="orders-page-controls"><label class="orders-page-select"><span>Валюта</span><select data-orders-currency aria-label="Валюта заказов"><option value="all">Все валюты</option></select></label><label class="orders-page-select"><span>Сортировка</span><select data-orders-sort aria-label="Сортировка заказов"><option value="newest" selected>Сначала новые</option><option value="source">Исходный порядок данных</option><option value="oldest">Сначала старые</option><option value="amount-desc">Сумма: по убыванию</option><option value="amount-asc">Сумма: по возрастанию</option></select></label></div>
               </div>
               <div class="orders-page-tabs" role="group" aria-label="Фильтр по статусу">
@@ -406,7 +407,7 @@
                 <h2 id="video-guide-guide-title">Как автоматизировать FunPay?</h2>
                 <p class="video-guide-banner__description">Подключите магазин с нуля: Telegram-бот, Golden Key, прокси и первый плагин — в одной видео-инструкции.</p>
               </div>
-              <a class="video-guide-banner__action" href="https://youtu.be/EHlRSF1kd84?si=x8gIwNopXmyWE4w_" target="_blank" rel="noopener noreferrer" aria-label="Смотреть видео-инструкцию на YouTube (откроется в новой вкладке)"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="m7 4 9 6-9 6Z"/></svg><span>Смотреть инструкцию</span><svg class="video-guide-banner__arrow" aria-hidden="true" viewBox="0 0 20 20"><path d="M5 15 15 5M5 5h10v10"/></svg></a>
+              <a class="video-guide-banner__action" href="https://youtu.be/EHlRSF1kd84?si=x8gIwNopXmyWE4w_" target="_blank" rel="noopener noreferrer" aria-label="Смотреть инструкцию на YouTube (откроется в новой вкладке)"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="m7 4 9 6-9 6Z"/></svg><span>Смотреть инструкцию</span><svg class="video-guide-banner__arrow" aria-hidden="true" viewBox="0 0 20 20"><path d="M5 15 15 5M5 5h10v10"/></svg></a>
             </section>
   <!-- zetslay-video-guide:guide:end -->
   <div class="kd">
@@ -448,7 +449,7 @@
             <section class="fin-period-panel" aria-label="Период финансового отчёта"><div class="fin-period-top"><strong data-finance-period-label>30 дней</strong><label>Валюта<select data-finance-currency aria-label="Валюта отчёта"><option value="RUB">RUB</option></select></label></div><div class="fin-periods" role="group" aria-label="Выбор периода"><button type="button" data-finance-period="today" aria-pressed="false">Сегодня</button><button type="button" data-finance-period="yesterday" aria-pressed="false">Вчера</button><button type="button" data-finance-period="last7" aria-pressed="false">7 дней</button><button type="button" data-finance-period="last30" aria-pressed="true">30 дней</button><button type="button" data-finance-period="week" aria-pressed="false">Эта неделя</button><button type="button" data-finance-period="month" aria-pressed="false">Этот месяц</button><button type="button" data-finance-period="all" aria-pressed="false">Вся история</button><button type="button" data-finance-period="custom" aria-pressed="false">Выбрать даты</button><button type="button" data-finance-period="undated" aria-pressed="false">Без точной даты</button></div><div class="fin-custom" data-finance-custom hidden><label>С даты<input type="date" data-finance-from min="2000-01-01" max="2100-12-31"></label><label>По дату включительно<input type="date" data-finance-to min="2000-01-01" max="2100-12-31"></label></div></section>
             <div class="fin-stats"><article class="fin-stat"><span>Доход <svg aria-hidden="true"><use href="#i-card"/></svg></span><strong data-finance-income>—</strong><small>Сумма продаж за вычетом возвратов</small></article><article class="fin-stat"><span>Расходы <svg aria-hidden="true"><use href="#i-list"/></svg></span><strong data-finance-expenses>—</strong><small data-finance-expenses-note>Себестоимость, комиссии, прочие расходы и налог</small></article><article class="fin-stat fin-stat--profit"><span>Чистая прибыль <svg aria-hidden="true"><use href="#i-chart"/></svg></span><strong data-finance-profit>—</strong><small data-finance-profit-note>Рассчитывается после учёта всех расходов</small></article><article class="fin-stat"><span>Заказы <svg aria-hidden="true"><use href="#i-bag"/></svg></span><strong data-finance-count>—</strong><small data-finance-count-note>За выбранный период и валюту</small></article></div>
             <div class="fin-secondary"><span>Оборот <strong data-finance-gross>—</strong></span><span>Возвраты <strong data-finance-refunds>—</strong></span><span>Средний доход на заказ <strong data-finance-average>—</strong></span><span>Маржа <strong data-finance-margin>—</strong></span></div>
-            <div class="fin-charts"><section class="fin-panel fin-chart-panel" aria-labelledby="fin-chart-title"><header><div><h2 id="fin-chart-title">Динамика дохода и прибыли</h2><p>По дате создания заказа</p></div><div class="fin-segment" role="group" aria-label="Группировка графика"><button type="button" data-finance-group="day" aria-pressed="true">Дни</button><button type="button" data-finance-group="week" aria-pressed="false">Недели</button><button type="button" data-finance-group="month" aria-pressed="false">Месяцы</button></div></header><div class="fin-chart-legend"><span><i></i>Доход</span><span><i></i>Чистая прибыль</span></div><div data-finance-chart class="fin-chart"><p>Загрузите отчёт, чтобы увидеть динамику.</p></div><p class="fin-hint" data-finance-chart-note>Дни без данных о расходах не соединяются линией прибыли.</p></section><section class="fin-panel fin-result" aria-labelledby="fin-result-title"><header><div><h2 id="fin-result-title">Из чего складывается результат</h2><p>Без смешивания валют</p></div></header><dl><div><dt>Оборот</dt><dd data-finance-result-gross>—</dd></div><div><dt>Возвраты</dt><dd data-finance-result-refund>—</dd></div><div><dt>Доход</dt><dd data-finance-result-income>—</dd></div><div><dt>Расходы</dt><dd data-finance-result-expenses>—</dd></div><div class="fin-result-total"><dt>Чистая прибыль</dt><dd data-finance-result-profit>—</dd></div></dl><p data-finance-coverage>Неизвестные расходы не считаются нулевыми.</p><button type="button" class="fin-text-button" data-finance-missing>Показать заказы без расчёта <svg aria-hidden="true"><use href="#i-chevron"/></svg></button></section></div>
+            <div class="fin-charts"><section class="fin-panel fin-chart-panel" aria-labelledby="fin-chart-title"><header><div><h2 id="fin-chart-title">Динамика дохода и прибыли</h2><p>По дате создания заказа</p></div><div class="fin-segment" role="group" aria-label="Группировка графика"><button type="button" data-finance-group="day" aria-pressed="true">Дни</button><button type="button" data-finance-group="week" aria-pressed="false">Недели</button><button type="button" data-finance-group="month" aria-pressed="false">Месяцы</button></div></header><div class="fin-chart-legend"><span><i></i>Доход</span><span><i></i>Чистая прибыль</span></div><div data-finance-chart class="fin-chart" role="region" aria-labelledby="fin-chart-title" tabindex="0"><p>Загрузите отчёт, чтобы увидеть динамику.</p></div><p class="fin-hint" data-finance-chart-note>Дни без данных о расходах не соединяются линией прибыли.</p></section><section class="fin-panel fin-result" aria-labelledby="fin-result-title"><header><div><h2 id="fin-result-title">Из чего складывается результат</h2><p>Без смешивания валют</p></div></header><dl><div><dt>Оборот</dt><dd data-finance-result-gross>—</dd></div><div><dt>Возвраты</dt><dd data-finance-result-refund>—</dd></div><div><dt>Доход</dt><dd data-finance-result-income>—</dd></div><div><dt>Расходы</dt><dd data-finance-result-expenses>—</dd></div><div class="fin-result-total"><dt>Чистая прибыль</dt><dd data-finance-result-profit>—</dd></div></dl><p data-finance-coverage>Неизвестные расходы не считаются нулевыми.</p><button type="button" class="fin-text-button" data-finance-missing>Показать заказы без расчёта <svg aria-hidden="true"><use href="#i-chevron"/></svg></button></section></div>
             <section class="fin-panel fin-orders" aria-labelledby="fin-orders-title"><header><div><h2 id="fin-orders-title">Финансы по заказам</h2><p>Новые первыми · расходы сохраняются отдельно от FunPay</p></div><span data-finance-table-count role="status" aria-live="polite">Нет данных</span></header><div class="fin-toolbar"><label class="fin-search"><svg aria-hidden="true"><use href="#i-search"/></svg><input type="search" data-finance-search maxlength="240" placeholder="Номер заказа, товар или покупатель" aria-label="Поиск в финансовом отчёте"></label><select data-finance-status aria-label="Статус заказов"><option value="all">Все заказы</option><option value="active">В работе</option><option value="completed">Завершённые</option><option value="refunded">Возвраты</option><option value="missing">Требуют расчёта</option></select><button type="button" class="fin-text-button" data-finance-reset>Сбросить</button></div><p class="fin-hint" data-finance-filter-note></p><div class="fin-table-wrap"><table class="fin-table"><thead><tr><th scope="col">Заказ / товар</th><th scope="col">Дата · МСК</th><th scope="col">Статус</th><th scope="col">Доход</th><th scope="col">Себестоимость</th><th scope="col">Все расходы</th><th scope="col">Чистая прибыль</th><th scope="col"><span class="fin-sr-only">Учёт расходов</span></th></tr></thead><tbody data-finance-rows><tr><td colspan="8" class="fin-empty">Выберите магазин для загрузки отчёта.</td></tr></tbody></table></div><footer class="fin-pagination"><label>На странице<select data-finance-size><option value="10">10</option><option value="25">25</option><option value="50">50</option></select></label><div><button type="button" data-finance-page="prev" aria-label="Предыдущая страница">←</button><span data-finance-page-label>1 / 1</span><button type="button" data-finance-page="next" aria-label="Следующая страница">→</button></div></footer></section>
             <p class="fin-footnote" data-finance-scope>Отчёт по доступной истории заказов. Доход не равен балансу FunPay или сумме к выводу. Чистая прибыль учитывает только внесённые расходы; общие затраты бизнеса распределяйте по заказам самостоятельно. Это управленческий отчёт, а не налоговая декларация.</p>
           </section>
@@ -607,16 +608,17 @@
     </section>
 
     <div class="toast-region" aria-live="polite" aria-atomic="true"></div>
-    <script src="store-identity.js?v=20261004-topbar" defer></script>
+    <script src="store-identity.js?v=20261226-08" defer></script>
     <script src="cabinet-v3/design-07.js?v=20261226-2" defer></script>
-    <script src="overview.js?v=20261226-07" defer></script>
-    <script src="orders.js?v=20261015-orders-periods" defer></script>
+    <script src="overview.js?v=20261226-08" defer></script>
+    <script src="orders.js?v=20261226-08" defer></script>
     <script src="confirm-reminder.js?v=20261003-reminder-settings" defer></script>
     <script src="review-reminder.js?v=20261004-review-reminder" defer></script>
     <script src="review-bonus.js?v=20261004-review-bonus" defer></script>
     <script src="plugin-cover.js?v=20261005-cover-upload" defer></script>
     <script src="plugin-rarity.js?v=20261217-gemini" defer></script>
-<script src="plugin-page.js?v=20261217-panel2" defer></script>
+<script src="priority-orders.js?v=20261226-08" defer></script>
+<script src="plugin-page.js?v=20261226-08" defer></script>
     <script src="gemini-links.js?v=20261218-r1x5" defer></script>
     
     <script src="profile.js?v=sidebar-avatar-v1" defer></script>
@@ -665,7 +667,7 @@
 <script src="finance-model.js?v=20261015-financial-report" defer></script>
 <script src="finance-workspace.js?v=20261015-financial-report" defer></script>
 <script src="payment-confirmation.js?v=20261109-stars-relay-purchase" defer></script>
-<script src="payments.js?v=20261203-platega-host" defer></script>
+<script src="payments.js?v=20261226-08" defer></script>
 <script src="payments-admin.js?v=20261016-platega-wallet" defer></script>
 <script src="auto-refresh.js?v=20261226-07" defer></script>
 
@@ -687,7 +689,7 @@
 <script src="cabinet-v3/design-spec.js?v=20261116-claude-tour2" defer></script>
 <script src="cabinet-v3/reviews.js?v=20261116-claude-tour2" defer></script>
 <script src="appearance.js?v=winter1" defer></script>
-<script src="cabinet-v3/reference-ui.js?v=20261226-07" defer></script>
+<script src="cabinet-v3/reference-ui.js?v=20261226-08" defer></script>
 <script src="cabinet-v3/production.js?v=20261217-gemini" defer></script>
 <script src="cabinet-v3/access.js?v=20261116-claude-tour2" defer></script>
 </body>

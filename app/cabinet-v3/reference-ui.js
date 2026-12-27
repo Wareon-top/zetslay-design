@@ -60,11 +60,11 @@
     }
     const access=make('button','nav__access',
       '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7.5 1.4c.8 5.2 1.6 6 6.7 6.7-5.1.8-5.9 1.6-6.7 6.8C6.7 9.7 5.9 8.9.8 8.1c5.1-.7 5.9-1.5 6.7-6.7Zm9 7.7c.8 5.4 1.6 6.2 6.8 7-5.2.7-6 1.5-6.8 6.9-.8-5.4-1.6-6.2-6.8-6.9 5.2-.8 6-1.6 6.8-7Z"/></svg>'+
-      '<b data-zsf-plan-name></b><small data-zsf-plan-summary></small><span class="zs-plan-action" data-zsf-plan-action></span>');
+      '<b data-zsf-plan-name></b> <small data-zsf-plan-summary></small> <span class="zs-plan-action" data-zsf-plan-action></span>');
     access.type='button';
     access.dataset.zsfRoute='billing/plans';
     foot.prepend(access);
-    const account=make('button','zs-account-trigger','<span class="zs-account-initials" aria-hidden="true"></span><span class="zs-account-copy"><b></b><small></small></span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m8 9 4-4 4 4m-8 6 4 4 4-4"/></svg>');
+    const account=make('button','zs-account-trigger','<span class="zs-account-initials" aria-hidden="true"></span><span class="zs-account-copy"><b></b> <small></small></span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m8 9 4-4 4 4m-8 6 4 4 4-4"/></svg>');
     account.type='button';
     foot.append(account);
     if(!('showPopover' in HTMLElement.prototype)){
@@ -125,7 +125,7 @@
     label($('[data-zsf-plan-summary]',access),summary);
     label($('[data-zsf-plan-action]',access),action);
     access.title=current.active&&planTitle?planTitle+(until?' · до '+until:''):'Тарифы ZetSlay';
-    access.setAttribute('aria-label',action+(benefit?' · '+next.name+' · '+benefit:' · '+summary));
+    access.setAttribute('aria-label',title+' '+summary+' · '+action);
   }
 
   function sidebarPortrait(slot){
@@ -163,13 +163,13 @@
       label($('small',account),email||'Telegram-аккаунт');
       sidebarPortrait($('.zs-account-initials',account));
       account.title='Аккаунт · '+(email||name);
-      account.setAttribute('aria-label',account.title);
+      account.setAttribute('aria-label',name+' '+(email||'Telegram-аккаунт')+' · Аккаунт');
     }
     sidebarPlan(sidebar,currentPlan);
     const store=$('.workspace-switcher',sidebar);
     if(store){
       store.title=$('[data-selected-store-name]',store)?.textContent||'Аккаунт FunPay';
-      store.setAttribute('aria-label','Аккаунт FunPay · '+store.title);
+      store.setAttribute('aria-label',($('small',store)?.textContent||'Ваш магазин FunPay')+' '+store.title);
     }
   }
 
@@ -309,6 +309,13 @@
     for(const node of $$('.orders-page-stats,.fin-stats,.ws-stats'))node.classList.add('cab-stats');
     for(const node of $$('.orders-page-toolbar,.orders-page-period-panel,.inventory-tools,.fin-period-panel,.tools-toolbar,.ws-toolbar'))node.classList.add('cab-toolbar');
     for(const node of $$('.orders-page-table-wrap,.inventory-table-wrap,.fin-table-wrap,.tools-table-wrap'))node.classList.add('cab-table-wrap');
+    // These regions may overflow after asynchronous data loads or a viewport change.
+    for(const wrap of $$('.tools-table-wrap:not([tabindex]),[data-zsf-rarity-matrix]:not([tabindex])')){
+      wrap.tabIndex = 0;
+      wrap.setAttribute('role','region');
+      const panel = wrap.closest('section,details');
+      wrap.setAttribute('aria-label',panel?.querySelector('h2,summary')?.textContent.trim() || 'Таблица');
+    }
     for(const h of $$('.orders-page-panel__heading,.fin-panel-head,.ws-panel-head,.tools-panel-heading'))h.classList.add('cab-panel__head');
   }
   function refresh(){

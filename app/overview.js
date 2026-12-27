@@ -272,9 +272,16 @@ function renderOverview() {
   const chartNode = root.querySelector('[data-overview-chart]');
   if (chartNode?.clientWidth) overviewState.chartWidth = chartNode.clientWidth;
   if (chartNode && !overviewState.observer && typeof ResizeObserver === 'function') {
-    overviewState.observer = new ResizeObserver(entries => {
-      const width = Math.round(entries[0]?.contentRect.width || 0);
-      if (width > 0 && width !== Math.round(overviewState.chartWidth)) { overviewState.chartWidth = width; renderOverview(); }
+    // Measure the same box as renderOverview, then redraw outside ResizeObserver delivery.
+    let queued = false;
+    overviewState.observer = new ResizeObserver(() => {
+      if (queued || !chartNode.clientWidth || chartNode.clientWidth === overviewState.chartWidth) return;
+      queued = true;
+      requestAnimationFrame(() => {
+        queued = false;
+        const width = chartNode.clientWidth;
+        if (width && width !== overviewState.chartWidth) renderOverview();
+      });
     });
     overviewState.observer.observe(chartNode);
   }

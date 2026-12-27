@@ -1,10 +1,10 @@
 // Executed inside the existing API container; export only public card fields.
 import pg from 'pg';
 const ids=[
-  'steam-rent','robux-relay','stars-relay','ai-reviews',
-  'kosell-rent','roblox-lzt-market','tiktok-lzt-market','ticket-pilot',
-  'priority-orders','sales-pause','lot-cloner','mass-price-editor',
-  'confirm-reminder','review-reminder','auto-review-bonus'
+  'steam-rent','kosell-rent','roblox-lzt-market','tiktok-lzt-market',
+  'robux-relay','stars-relay','ai-reviews','ticket-pilot',
+  'confirm-reminder','review-reminder','auto-review-bonus','mass-price-editor',
+  'lot-cloner','sales-pause','priority-orders','auto-smm'
 ].map(id=>'zetslay.'+id);
 const pool=new pg.Pool({connectionString:process.env.DATABASE_URL,connectionTimeoutMillis:5000});
 let client;

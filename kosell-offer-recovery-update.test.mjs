@@ -1,5 +1,5 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {mkdtempSync,mkdirSync,readFileSync,writeFileSync,rmSync,existsSync,readdirSync} from 'node:fs';import {tmpdir} from 'node:os';import {join} from 'node:path';import {spawnSync} from 'node:child_process';
-const base=new URL('./',import.meta.url).pathname;
+import test from 'node:test';import assert from 'node:assert/strict';import {mkdtempSync,mkdirSync,readFileSync,writeFileSync,rmSync,existsSync,readdirSync} from 'node:fs';import {tmpdir} from 'node:os';import {join} from 'node:path';
+import {base,testUpdater} from './scripts/updater-fixture.mjs';
 function run(failure=''){
  const tmp=mkdtempSync(join(tmpdir(),'zs-kosell-offer-ui-'));
  try{
@@ -14,7 +14,7 @@ function run(failure=''){
   const header=`#!${process.execPath}\nimport {readFileSync,renameSync} from 'node:fs';\nconst a=process.argv.slice(2);\n`;
   writeFileSync(join(bin,'git'),header+`if(a[0]==='rev-parse')console.log('pinned');else if(a[0]==='show')process.stdout.write(readFileSync(process.env.SOURCE_ROOT+'/'+a[1].split(':').slice(1).join(':'),'utf8'));`,{mode:0o755});
   writeFileSync(join(bin,'mv'),header+`if(process.env.FAIL_STEP==='install'&&a.at(-1)==='app/index.html')process.exit(1);renameSync(a.at(-2),a.at(-1));`,{mode:0o755});
-  const result=spawnSync('bash',[join(base,'deploy/update-kosell-offer-recovery-ui.sh')],{encoding:'utf8',env:{...process.env,PATH:bin+':'+process.env.PATH,SOURCE_ROOT:base,ZETSLAY_SITE_DIR:site,ZETSLAY_BACKUP_DIR:backups,ZETSLAY_KOSELL_OFFER_RECOVERY_DESIGN_REVISION:'pinned',FAIL_STEP:failure}});
+  const result=testUpdater('deploy/update-kosell-offer-recovery-ui.sh',{...process.env,SOURCE_ROOT:base,ZETSLAY_SITE_DIR:site,ZETSLAY_BACKUP_DIR:backups,ZETSLAY_KOSELL_OFFER_RECOVERY_DESIGN_REVISION:'pinned',FAIL_STEP:failure});
   const files=Object.fromEntries(Object.keys(original).map(name=>[name,readFileSync(join(site,name),'utf8')]));return {...result,files,original,backups:readdirSync(backups),locked:existsSync(join(site,'.zetslay-kosell-offer-recovery-update.lock'))};
  }finally{rmSync(tmp,{recursive:true,force:true});}
 }

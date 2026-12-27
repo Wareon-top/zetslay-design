@@ -293,7 +293,7 @@ for (const layout of ['separate', 'inline', 'unknown']) test(`focused rarity dep
     }
     assert.equal(r.status,0,r.stderr);
     const app=readFileSync(join(out,'app.js'),'utf8'),page=readFileSync(join(out,'plugin-page.js'),'utf8');assert.match(app,/LOCAL_AUTH_AND_PROXY_CHANGES/);assert.match(app,/zetslay\.auto-reply.*zetslay\.telegram-notifications/);assert.match(page,/LOCAL_PLUGIN_GUIDE/);assert.match(page,/massPriceGuideMarkup/);assert.doesNotMatch(page,/<figure class="plugin-page-cover"/);
-    assert.equal(app,beforeApp.replace(layout==='inline'?inlineFragment:oldFragment,newFragment));assert.doesNotMatch(app,/plugin-card__badge/);
+    assert.equal(app.replaceAll('\r\n','\n'),beforeApp.replace(layout==='inline'?inlineFragment:oldFragment,newFragment).replaceAll('\r\n','\n'));assert.doesNotMatch(app,/plugin-card__badge/);
     assert.equal(page.split('Изменить обложку в каталоге').length,2);assert.match(page,/manage \? `<div class="plugin-page-admin">/);
     for(const name of ['app.js','plugin-page.js','plugin-rarity.js']){const check=spawnSync(process.execPath,['--check',join(out,name)],{encoding:'utf8'});assert.equal(check.status,0,check.stderr);}
     assert.equal(readFileSync(join(local,'app.js'),'utf8'),beforeApp);assert.equal(readFileSync(join(local,'plugin-page.js'),'utf8'),beforePage);

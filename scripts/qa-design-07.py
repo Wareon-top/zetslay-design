@@ -305,7 +305,11 @@ def intercept(r):
 
 
 def setup(pw, preview=False):
-    b = pw.chromium.launch(channel="chrome", headless=not preview)
+    engine = "chrome" if preview else os.getenv("ZS_QA_BROWSER", "chrome")
+    if engine in ("firefox", "webkit"):
+        b = getattr(pw, engine).launch(headless=True)
+    else:
+        b = pw.chromium.launch(channel=engine, headless=not preview)
     print(b.version, flush=True)
     ctx = b.new_context(
         no_viewport=preview,
@@ -615,15 +619,20 @@ def run():
             photo(p, "sidebar-390")
             p.keyboard.press("Escape")
             assert p.locator(".sidebar.is-open").count() == 0
+            # Keep the mock poll and the displayed snapshot in sync even during slow runs.
+            stale = (datetime.now(timezone.utc) - timedelta(hours=10)).isoformat()
+            content["observedAt"] = stale
+            read_data["/api/v1/funpay/content/latest"]["observedAt"] = stale
             p.evaluate(
-                """()=>{state.storeContent.observedAt=new Date(Date.now()-36000000).toISOString();window.ZetSlayDesign07.refresh()}"""
+                """date=>{state.storeContent.observedAt=date;window.ZetSlayDesign07.refresh()}""",
+                stale,
             )
             assert p.locator(".overview .e7-sync[data-state=warning]").count() == 1
             photo(p, "delayed-390")
             go(p, "orders")
-            assert p.locator(
+            p.locator(
                 ".view.is-active .cover__actions .e7-sync[data-state=warning]"
-            ).is_visible()
+            ).wait_for(state="visible")
             check_art(p.locator(".view.is-active").first, "orders")
             p.locator(".view.is-active .e7-sync").click()
             p.wait_for_url("**/#connection")

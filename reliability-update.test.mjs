@@ -1,5 +1,5 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {mkdtempSync,mkdirSync,readFileSync,writeFileSync,rmSync,existsSync,readdirSync} from 'node:fs';import {tmpdir} from 'node:os';import {join} from 'node:path';import {spawnSync} from 'node:child_process';
-const base=new URL('./',import.meta.url).pathname;
+import test from 'node:test';import assert from 'node:assert/strict';import {mkdtempSync,mkdirSync,readFileSync,writeFileSync,rmSync,existsSync,readdirSync} from 'node:fs';import {tmpdir} from 'node:os';import {join} from 'node:path';
+import {base,testUpdater} from './scripts/updater-fixture.mjs';
 function run(failure=''){
  const tmp=mkdtempSync(join(tmpdir(),'zs-kosell-offer-ui-'));
  try{
@@ -18,11 +18,11 @@ function run(failure=''){
   writeFileSync(join(bin,'git'),header+`if(a[0]==='rev-parse')console.log('pinned');else if(a[0]==='show')process.stdout.write(readFileSync(process.env.SOURCE_ROOT+'/'+a[1].split(':').slice(1).join(':'),'utf8'));`,{mode:0o755});
   writeFileSync(join(bin,'mv'),header+`if(process.env.FAIL_STEP==='install'&&a.at(-1)==='app/index.html')process.exit(1);renameSync(a.at(-2),a.at(-1));`,{mode:0o755});
   if(failure==='tests')writeFileSync(join(bin,'node'),header+`import {spawnSync} from 'node:child_process';if(a[0]==='--test'){console.log('not ok 1 - staged behavior failed');process.exit(1);}const r=spawnSync(${JSON.stringify(process.execPath)},a,{stdio:'inherit'});process.exit(r.status??1);`,{mode:0o755});
-  const childEnv={...process.env,PATH:bin+':'+process.env.PATH,SOURCE_ROOT:base,ZETSLAY_SITE_DIR:site,ZETSLAY_BACKUP_DIR:backups,ZETSLAY_RELIABILITY_DESIGN_REVISION:'pinned',FAIL_STEP:failure};
+  const childEnv={...process.env,SOURCE_ROOT:base,ZETSLAY_SITE_DIR:site,ZETSLAY_BACKUP_DIR:backups,ZETSLAY_RELIABILITY_DESIGN_REVISION:'pinned',FAIL_STEP:failure};
   // The updater starts an independent suite; inheriting the parent test marker
   // makes Node skip that suite as a recursive runner instead of executing it.
   delete childEnv.NODE_TEST_CONTEXT;
-  const result=spawnSync('bash',[join(base,'deploy/update-reliability-ui.sh')],{encoding:'utf8',env:childEnv});
+  const result=testUpdater('deploy/update-reliability-ui.sh',childEnv);
   const files=Object.fromEntries(Object.keys(original).map(name=>[name,readFileSync(join(site,name),'utf8')]));const artifacts=readdirSync(backups);return {...result,files,original,backups:artifacts.filter(name=>name.endsWith('.tar.gz')),logs:Object.fromEntries(artifacts.filter(name=>name.endsWith('.tap')).map(name=>[name,readFileSync(join(backups,name),'utf8')])),locked:existsSync(join(site,'.zetslay-reliability-ui-update.lock'))};
  }finally{rmSync(tmp,{recursive:true,force:true});}
 }

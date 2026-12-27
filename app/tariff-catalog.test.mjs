@@ -6,12 +6,13 @@ vm.runInContext(runtime,c);vm.runInContext(read('./plugin-rarity.js'),c);vm.runI
 test('current subscription catalogue includes all declared runtime plugins at the correct rarity',()=>{
  assert.equal(new Set(plugins.map(p=>p.id)).size,plugins.length);assert.equal(plugins.find(p=>p.id==="zetslay.auto-gift").rarity,"common");
  assert.equal(plugins.find(p=>p.id==='zetslay.ai-reviews').rarity,'ultra');assert.equal(plugins.find(p=>p.id==='zetslay.steam-rent').rarity,'legendary');assert.equal(plugins.find(p=>p.id==='zetslay.priority-orders').rarity,'common');
+ assert.equal(plugins.find(p=>p.id.includes('gemini')).rarity,'advanced');
  const mapped=vm.runInContext('Object.keys(PLUGIN_RARITY_BY_ID).sort()',c);assert.deepEqual([...mapped],plugins.map(p=>p.id).sort());
  for(const p of plugins){c.plugin=p;assert.equal(vm.runInContext('pluginRarity(plugin).key',c),p.rarity);}
 });
 test('advertised inclusions exactly match cabinet access for every paid plan and plugin',()=>{
  const counts=[];for(const plan of data.plans){c.authState.workspace.plan.id=plan.id;let count=0;for(const plugin of plugins){c.plugin=plugin;const allowed=vm.runInContext('subscriptionPluginAllowed(plugin.id)',c);assert.equal(allowed,plan.includes.includes(plugin.rarity),plan.id+':'+plugin.id);if(allowed)count++;}counts.push(count);}
- assert.deepEqual(counts,[4,8,12,17]);
+ assert.deepEqual(counts,[4,9,13,18]);
  c.authState.workspace.plan.id='trial_3d';assert.equal(data.trial.days,3);for(const plugin of plugins){c.plugin=plugin;assert.equal(vm.runInContext('subscriptionPluginAllowed(plugin.id)',c),data.trial.includes.includes(plugin.rarity));}
  c.authState.workspace.pluginLicenses=['zetslay.steam-rent'];c.plugin=plugins.find(p=>p.id==='zetslay.steam-rent');assert.equal(vm.runInContext('subscriptionPluginAllowed(plugin.id)',c),false);
  c.authState.workspace.plan.id='start';assert.equal(vm.runInContext('subscriptionPluginAllowed(plugin.id)',c),true);c.authState.workspace.plan.active=false;for(const plugin of plugins){c.plugin=plugin;assert.equal(vm.runInContext('subscriptionPluginAllowed(plugin.id)',c),false);}c.authState.workspace.plan.active=true;c.authState.workspace.pluginLicenses=[];

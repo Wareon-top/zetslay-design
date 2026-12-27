@@ -30,7 +30,15 @@ function renderStoreIdentity() {
   renderCabinetTopbar(model);
   const escape = overviewEscape;
   const avatar = storeIdentityAvatar(model);
-  document.querySelectorAll('[data-selected-store-avatar]').forEach(node => { node.innerHTML = avatar; });
+  document.querySelectorAll('[data-selected-store-avatar]').forEach(node => {
+    node.innerHTML = avatar;
+    // Decorative initials duplicate the store name in the sidebar.
+    const initials = node.querySelector?.('.store-portrait__fallback');
+    if (initials && document.body?.classList.contains('zs2')) {
+      initials.dataset.initials = initials.textContent;
+      initials.textContent = '';
+    }
+  });
   const sidebar = document.querySelector('.workspace-switcher--single');
   if (sidebar) {
     sidebar.classList.toggle('store-sidebar', true);

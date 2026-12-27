@@ -33,7 +33,14 @@ async function paymentsLoad(force=false){
 function paymentsTerms(p){return `<nav class="payments-docs"><a href="../legal/offer.html" target="_blank" rel="noopener">Оферта</a><a href="../legal/privacy.html" target="_blank" rel="noopener">Конфиденциальность</a><a href="../legal/refunds.html" target="_blank" rel="noopener">Оплата и возвраты</a></nav><label class="payments-consent"><input name="confirmed" type="checkbox" required>Принимаю оферту и условия оплаты, редакция ${paymentsSafe(p.version)}. Подтверждаю выбранную операцию и сумму.</label>`;}
 function paymentsDialog(title,opener){
  closeBillingDialog();const d=document.createElement('dialog'),scope=paymentsScope();d.className='billing-dialog payments-dialog';d.paymentsOpener=opener;d.setAttribute('aria-labelledby','payments-dialog-title');d.innerHTML=`<header><span class="billing-dialog-icon">${icon('card')}</span><button type="button" class="icon-button" data-billing-close aria-label="Закрыть">${icon('close')}</button></header><h2 id="payments-dialog-title">${paymentsSafe(title)}</h2><div data-payments-body><p role="status">Проверяем условия оплаты…</p></div>`;
- d.addEventListener('click',e=>{if(e.target===d||e.target.closest('[data-billing-close]'))d.close();});d.addEventListener('close',()=>{d.remove();if(billingUi.dialog===d)billingUi.dialog=null;if(paymentsUi.dialog===d)paymentsUi.dialog=null;if(scope===paymentsScope()&&opener?.isConnected)opener.focus();});document.querySelector('[data-billing]').append(d);billingUi.dialog=d;paymentsUi.dialog=d;d.showModal();return d;
+ d.addEventListener('click',e=>{if(e.target===d||e.target.closest('[data-billing-close]'))d.close();});d.addEventListener('close',()=>{d.remove();if(billingUi.dialog===d)billingUi.dialog=null;if(paymentsUi.dialog===d)paymentsUi.dialog=null;
+   if(scope!==paymentsScope()||paymentsUi.dialog)return;
+   if(opener?.isConnected&&opener.getClientRects?.().length)opener.focus();
+   else if(opener?.hasAttribute('data-plugin-buy')&&document.activeElement===document.body){
+     // The purchase flow navigates to billing, so the former product button is hidden.
+     document.querySelector('.view.is-active [data-billing-open="topup"]')?.focus();
+   }
+ });document.querySelector('[data-billing]').append(d);billingUi.dialog=d;paymentsUi.dialog=d;d.showModal();return d;
 }
 async function paymentsOpen(kind,opener,pluginId=null){
  if(!authState.token)return;const scope=paymentsScope(),d=paymentsDialog(kind==='topup'?'Пополнить баланс':pluginId?'Купить плагин навсегда':`Тариф «${BILLING_PLAN_NAMES[kind]||kind}»`,opener),host=d.querySelector('[data-payments-body]');let quote=null,revision=0;

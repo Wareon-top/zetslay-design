@@ -59,7 +59,8 @@ test('Auto GIFT is free with Start and explains the separate Stars balance',()=>
   const markup=h.run('pluginPurchaseOptionsMarkup(input)');
   assert.match(markup,/>Бесплатно</);
   assert.match(markup,/активного тарифа «Старт»/);
-  assert.match(markup,/Stars с баланса вашего Telegram-бота/);
+  assert.match(markup,/Баланс Stars и отправитель настраиваются после установки/);
+  assert.doesNotMatch(markup,/Stars с баланса вашего Telegram-бота/);
   assert.doesNotMatch(markup,/Разовая покупка|data-plugin-buy/);
 });
 test('an existing Stars Relay license shows setup or access guidance without another purchase', () => {
