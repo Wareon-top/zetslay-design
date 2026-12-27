@@ -1313,6 +1313,7 @@ function renderPlugins() {
         <div class="plugin-card__navigation"><a href="${escapeHtml(href)}" data-plugin-page-link>Подробнее ${icon('chevron-right')}</a><button type="button" data-plugin-id="${escapeHtml(plugin.id)}" ${plugin.planned || plugin.published === false || pending ? 'disabled' : ''} aria-busy="${busy}" aria-label="${actionOf(plugin)} ${escapeHtml(plugin.name)}">${busy ? 'Сохраняем…' : actionOf(plugin)}</button></div>
       </div></article>`;
   }).join('') : '<div class="content-empty" style="grid-column:1/-1"><span class="chat-empty__icon"><svg><use href="#i-puzzle"/></svg></span><strong>Ничего не найдено</strong><p>Попробуйте другой запрос или категорию.</p></div>';
+  globalThis.ZetSlayDesign07?.catalogue?.(target.parentElement, visible, list.length);
   if (typeof renderPluginPage === 'function') renderPluginPage();
 }
 
@@ -2249,12 +2250,18 @@ function pluginCatalogRarityRank(plugin) {
 }
 
 function filterPluginCatalog(plugins, filter = {}) {
-  const query = String(filter.query || '').trim().toLocaleLowerCase('ru-RU');
+  const normalize = value => String(value || '').trim().toLocaleLowerCase('ru-RU').replaceAll('ё', 'е');
+  const compact = value => value.replace(/[\s_-]+/g, '');
+  const query = normalize(filter.query);
+  const nameQuery = compact(query);
+  const group = filter.cat?.startsWith('group:') ? filter.cat.slice(6) : '';
   const list = plugins.filter(p =>
     (filter.scope !== 'installed' || p.installed) &&
     (filter.scope !== 'free' || pluginCatalogPrice(p) === 0) &&
-    (!filter.cat || filter.cat === 'all' || p.category === filter.cat) &&
-    (!query || `${p.name || ''} ${p.description || ''}`.toLocaleLowerCase('ru-RU').includes(query)));
+    (!filter.cat || filter.cat === 'all' || (group ? globalThis.ZSCabinetModel?.category(p.id)?.id === group : p.category === filter.cat)) &&
+    (!query || (nameQuery && compact(normalize(p.name)).includes(nameQuery)) ||
+      normalize(`${p.name || ''} ${p.description || ''}`).includes(query) ||
+      normalize(globalThis.ZetSlayDesign07?.cardSummary?.(p.id)).includes(query)));
   const collator = new Intl.Collator('ru', { numeric: true, sensitivity: 'base' });
   const byName = (a, b) => collator.compare(String(a.name || ''), String(b.name || ''));
   const byId = (a, b) => collator.compare(String(a.id || ''), String(b.id || ''));

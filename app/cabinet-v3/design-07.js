@@ -168,25 +168,146 @@
     root.querySelectorAll('.e7-links small').forEach((node, i) => text(node, values[i]));
   }
 
-  function catalogue(root) {
-    const actions = $('.view-heading__actions',root);
-    if (!actions || $('.e7-tabs',root)) return;
-    actions.insertAdjacentHTML('beforebegin',
+  // Short card copy only. The full guide and unknown plugins use the publisher's text.
+  const summaries = new Map([
+    ['zetslay.auto-gift', 'Отправляет подарки в Telegram после оплаты.'],
+    ['zetslay.robux-relay', 'Выдаёт Robux через покупку Game Pass.'],
+    ['zetslay.stars-relay', 'Отправляет звёзды Telegram после оплаты.'],
+    ['zetslay.kosell-rent', 'Сдаёт в аренду Steam-аккаунты из Kosell.'],
+    ['zetslay.steam-rent', 'Сдаёт ваши Steam-аккаунты и следит за сроком аренды.'],
+    ['zetslay.roblox-lzt-market', 'Подбирает и выдаёт аккаунты Roblox с LZT Market.'],
+    ['zetslay.tiktok-lzt-market', 'Выдаёт аккаунты TikTok с LZT Market по вашим фильтрам.'],
+    ['zetslay.confirm-reminder', 'Напоминает покупателю подтвердить заказ.'],
+    ['zetslay.review-reminder', 'Просит оставить отзыв в выбранное время.'],
+    ['zetslay.auto-review-bonus', 'Отправляет бонус за отзыв о заказе.'],
+    ['zetslay.ai-reviews', 'Готовит ответы на отзывы в вашем стиле.'],
+    ['zetslay.ticket-pilot', 'Собирает заказы без подтверждения в заявку в поддержку.'],
+    ['zetslay.priority-orders', 'Выделяет крупные оплаты в Telegram-боте.'],
+    ['zetslay.sales-pause', 'Временно снимает лоты с продажи.'],
+    ['zetslay.gemini-links', 'Ссылки и ключи Gemini из Grade Market и Auto Gemini.'],
+    ['zetslay.lot-cloner', 'Создаёт копию лота без публикации.'],
+    ['zetslay.mass-price-editor', 'Меняет цены группы лотов после предпросмотра.'],
+    ['zetslay.auto-smm', 'Передаёт заказы в Soxy Liker или SOC-ROCKET.']
+  ]);
+
+  function setupCatalogue(root) {
+    const bar = $('.catalog-search',root);
+    const input = $('[data-plugin-search]',bar);
+    input.placeholder = 'Поиск плагинов';
+    bar.insertAdjacentHTML('afterbegin',
       '<div class="e7-tabs" role="group" aria-label="Подборки плагинов">' +
-      '<button type="button" data-scope="all">Каталог</button>' +
-      '<button type="button" data-scope="installed">Установленные</button>' +
-      '<button type="button" data-scope="free">Бесплатные</button></div>');
-    const tabs = $('.e7-tabs',root);
-    const paint = () => tabs.querySelectorAll('button').forEach(button =>
-      button.setAttribute('aria-pressed',String((state.pluginFilter.scope || 'all') === button.dataset.scope)));
-    paint();
-    tabs.addEventListener('click', event => {
-      const button = event.target.closest('button');
+      '<button type="button" data-scope="all">Все <span></span></button>' +
+      '<button type="button" data-scope="installed"><span class="e9-long">Установленные</span><span class="e9-short">Мои</span> <span></span></button>' +
+      '<button type="button" data-scope="free">Бесплатные <span></span></button></div>');
+    bar.insertAdjacentHTML('afterend',
+      '<div class="e9-results"><span role="status" aria-atomic="true"></span>' +
+      '<button type="button" data-reset-plugins>Сбросить фильтры</button></div>');
+    const categories = $('[data-plugin-category]',bar);
+    const kinds = document.createElement('optgroup');
+    kinds.label = 'По назначению';
+    kinds.append(...Array.from(categories.options).slice(1));
+    const groups = document.createElement('optgroup');
+    groups.label = 'Раздел каталога';
+    for (const cat of globalThis.ZSCabinetModel.categories) {
+      groups.append(new Option(cat.title, 'group:' + cat.id));
+    }
+    categories.append(groups,kinds);
+    const labels = {
+      default: 'По разделам', 'price-asc': 'Сначала дешевле', 'price-desc': 'Сначала дороже',
+      'rarity-asc': 'От обычных', 'rarity-desc': 'От редких',
+      'name-asc': 'Название А–Я', 'name-desc': 'Название Я–А',
+      active: 'Сначала активные'
+    };
+    for (const option of $('[data-plugin-sort]',bar).options) {
+      if (labels[option.value]) option.textContent = labels[option.value];
+    }
+    root.addEventListener('click', event => {
+      const button = event.target.closest('[data-scope],[data-reset-plugins]');
       if (!button) return;
-      state.pluginFilter.scope = button.dataset.scope;
-      paint();
+      if (button.hasAttribute('data-reset-plugins')) {
+        Object.assign(state.pluginFilter,{scope:'all',cat:'all',query:'',sort:'default'});
+        input.value = '';
+        input.focus();
+      } else {
+        state.pluginFilter.scope = button.dataset.scope;
+      }
       renderPlugins();
     });
+  }
+
+  function catalogue(root, visible, found) {
+    if (!root || !globalThis.ZSCabinetModel || !$('.catalog-search',root)) return;
+    if (!$('.e7-tabs',root)) setupCatalogue(root);
+    const {scope = 'all', cat, sort, query} = state.pluginFilter;
+    const counts = {
+      all: visible.length,
+      installed: visible.filter(p => p.installed).length,
+      free: visible.filter(p => pluginCatalogPrice(p) === 0).length
+    };
+    for (const button of root.querySelectorAll('.e7-tabs button')) {
+      const key = button.dataset.scope;
+      button.setAttribute('aria-pressed',String(scope === key));
+      text(button.lastElementChild,String(counts[key]));
+    }
+    const category = $('[data-plugin-category]',root);
+    for (const option of category.querySelectorAll('optgroup:last-child option')) {
+      option.hidden = !visible.some(p => p.category === option.value);
+    }
+    category.lastElementChild.hidden = !category.querySelector('optgroup:last-child option:not([hidden])');
+    const results = $('.e9-results',root);
+    const filtered = Boolean(query.trim() || cat !== 'all');
+    results.hidden = !found || (!filtered && sort === 'default');
+    text($('[role=status]',results), 'Найдено ' + found + ' из ' + counts[scope]);
+    const empty = $('#plugin-grid .content-empty',root);
+    if (!empty) return;
+    empty.setAttribute('role','status');
+    if (typeof pluginPageState !== 'undefined' && !pluginPageState.loaded && !visible.length) {
+      text($('strong',empty), 'Загружаем плагины…');
+      text($('p',empty), '');
+      return;
+    }
+    if (!counts[scope]) {
+      const messages = {
+        installed:['Установленных плагинов пока нет', 'Выберите плагин в каталоге и откройте его страницу для установки.'],
+        free:['Бесплатных плагинов пока нет', 'Откройте весь каталог, чтобы посмотреть другие предложения.'],
+        all:['Каталог пока пуст', 'Здесь появятся доступные плагины.']
+      };
+      text($('strong',empty),messages[scope][0]);
+      text($('p',empty),messages[scope][1]);
+    } else {
+      text($('p',empty), 'Измените запрос или вернитесь ко всем плагинам.');
+    }
+    if (visible.length) empty.insertAdjacentHTML('beforeend',
+      '<button type="button" class="button button--primary" data-reset-plugins>Показать все плагины</button>');
+  }
+
+  // subscriptionApply owns the presence of the access note, including after a plan change.
+  function catalogueAccess(root) {
+    for (const card of root.querySelectorAll('.pcard[data-zs-plugin]')) {
+      const id = card.dataset.zsPlugin;
+      const note = $('[data-access-note]',card);
+      const status = $('.plugin-card__status',card);
+      if (!note && !status?.hasAttribute('data-suspended')) continue;
+      const plugin = state.plugins.find(p => p.id === id);
+      if (!plugin || plugin.published === false || plugin.planned) continue;
+      const suspended = !!note && !!plugin.active;
+      if (status && plugin.active) {
+        const label = suspended ? 'Приостановлен' : 'Включён';
+        text(status,label);
+        status.toggleAttribute('data-suspended',suspended);
+        status.dataset.active = String(!suspended);
+        $('.plugin-card__cover a',card)?.setAttribute('aria-label',plugin.name+' · '+label+' · Подробнее');
+      }
+      if (!note) continue;
+      const foot = $('.pcard__foot',card);
+      if (foot && note.nextElementSibling !== foot) foot.before(note);
+      const owned = authState.workspace?.pluginLicenses?.includes(id);
+      const promo = globalThis.zsGeminiOffer?.active(id);
+      const minimum = typeof pluginPurchaseModel === 'function' && pluginPurchaseModel(plugin).plan?.name;
+      text(note, owned ? 'Для лицензии нужен платный тариф' :
+        promo ? 'Для акции нужен действующий тариф' :
+        minimum ? 'С тарифа «'+minimum+'»' : 'Проверьте условия доступа');
+    }
   }
 
   function orders(root) {
@@ -223,7 +344,7 @@
     if (!authState.user || !authState.token) return;
     shell();
     const root = $('.view.is-active[data-view]');
-    if (root?.dataset.view === 'plugins') catalogue(root);
+    if (root?.dataset.view === 'plugins') catalogueAccess(root);
     if (root?.dataset.view === 'orders') orders(root);
     if (!root || !syncedViews.has(root.dataset.view)) return;
     const store = selectedStore();
@@ -267,7 +388,7 @@
   }
   document.body.classList.add('zs2');
   window.ZetSlayDesign07 = {
-    refresh, staleAfterMs,
+    refresh, staleAfterMs, catalogue, cardSummary: id => summaries.get(id),
     snapshot({delayed}) {
       health = { delayed, store:selectedStore()?.id, at:Date.parse(state.storeContent?.observedAt), generation:sessionGeneration };
       refresh();

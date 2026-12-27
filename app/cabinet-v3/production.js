@@ -202,7 +202,11 @@
     }
     // Existing renderer owns loading, access, action locks and purchase/install controls.
     const cards=$$('.plugin-card',target);if(!cards.length)return;
-    const grouped=new Map(M.categories.map(c=>[c.id,[]]));
+    const polished=!!window.ZetSlayDesign07?.catalogue;
+    // Keep an explicit sort global. Regrouping sorted cards by type undoes the order.
+    const flat=polished && state.pluginFilter.sort!=='default';
+    const categories=flat ? [{id:'sorted',title:'Плагины'}] : M.categories;
+    const grouped=new Map(categories.map(c=>[c.id,[]]));
     for(const c of cards){
       const id=$('[data-plugin-id]',c)?.dataset.pluginId||$('[data-plugin-page-link]',c)?.getAttribute('href')?.split('/').pop();
       const p=state.plugins.find(p=>p.id===id);if(!p)continue;
@@ -214,15 +218,38 @@
       $('.plugin-permissions',c)?.remove();
       c.querySelector('[data-cover-plugin]')?.setAttribute('aria-label','Изменить обложку плагина '+p.name);
       const price=$('.plugin-card__price',c);if(price){$('small',price)?.remove();}
-      const status=$('.plugin-card__status',c);if(status)status.textContent=M.stateOf(p).label;
-      grouped.get(M.category(id).id).push(c);
+      const stateLabel=M.stateOf(p).label;
+      const status=$('.plugin-card__status',c);if(status)status.textContent=stateLabel;
+      if(polished){
+        const summary=window.ZetSlayDesign07.cardSummary(id);
+        const desc=$('.plugin-card__body > p',c);
+        if(summary && desc){desc.textContent=summary;desc.dataset.short='';}
+        if(status && !p.installed && p.published!==false && !p.planned)status.hidden=true;
+        if(status && p.installed)status.dataset.active=String(!!p.active);
+        // The large cover link, title and arrow go to the same page. One keyboard stop.
+        const cover=$('.plugin-card__cover a',c);
+        if(cover){
+          cover.tabIndex=0;
+          cover.setAttribute('aria-label',p.name+' · '+stateLabel+' · Подробнее');
+          for(const link of $$('.plugin-card__body a',c)){
+            link.tabIndex=-1;
+            link.setAttribute('aria-label','Подробнее о плагине '+p.name);
+          }
+        }
+      }
+      grouped.get(flat?'sorted':M.category(id).id).push(c);
     }
     if(![...grouped.values()].some(a=>a.length))return;
     const fragment=document.createDocumentFragment();
-    for(const cat of M.categories){
+    for(const cat of categories){
       const items=grouped.get(cat.id);if(!items.length)continue;
       const section=document.createElement('section');section.className='zs-catalog-group';
-      section.innerHTML=`<header class="zs-catalog-group-head"><div><h2>${cat.title}</h2><p>${items.length} ${items.length===1?'плагин':'в каталоге'}</p></div>${art(cat.art)}</header><div class="zs-catalog-tiles"></div>`;
+      section.innerHTML=`<header class="zs-catalog-group-head"><div><h2>${cat.title}</h2><p>${items.length} ${items.length===1?'плагин':'в каталоге'}</p></div>${cat.art?art(cat.art):''}</header><div class="zs-catalog-tiles"></div>`;
+      if(polished){
+        const count=$('.zs-catalog-group-head p',section);
+        count.textContent=String(items.length);
+        if(flat)section.classList.add('e9-sorted');
+      }
       const tiles=$('.zs-catalog-tiles',section);for(const c of items)tiles.append(c);fragment.append(section);
     }
     target.replaceChildren(fragment);drawProfilePlugins();

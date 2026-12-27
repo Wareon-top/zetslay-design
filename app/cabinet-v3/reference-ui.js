@@ -19,7 +19,8 @@
     const key=view.dataset.view,cover=$(':scope > .zs-cover',view);if(!cover)return;
     const d=specs[alias[key]||key]||{},copy=$('.cover__copy',cover),isProfile=key==='profile';
     const title=isProfile?($('.cover__copy h1',cover)?.textContent||'Профиль'):(d.title||$('.cover__copy h1',cover)?.textContent||'');
-    label($('h1',copy),title);label($('p',copy),isProfile?'Профиль продавца':d.eyebrow||'ZetSlay · '+(d.group||'Аккаунт'));
+    const group=key==='plugins'?'Автоматизация':d.group||'Аккаунт';
+    label($('h1',copy),title);label($('p',copy),isProfile?'Профиль продавца':d.eyebrow||'ZetSlay · '+group);
     let lead=$('.cover__lead',copy);
     if(d.lead&&!lead){lead=make('span','cover__lead');copy.append(lead);}if(lead&&!isProfile)label(lead,d.lead||'');
     let meta=$('.cover__chips',copy);if(!meta){meta=make('span','cover__chips');copy.append(meta);}

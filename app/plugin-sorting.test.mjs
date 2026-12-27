@@ -95,6 +95,35 @@ test('search, category and sorting combine without mutating entries or their inp
   assert.deepEqual(sorted(entries, 'active', { query: 'несуществующий' }), []);
 });
 
+test('catalogue search matches joined names, short copy, full guides and Russian е/ё', () => {
+  const h = harness();
+  h.context.entries = [
+    { id: 'gift', name: 'Auto GIFT', description: 'Проверка получателя' },
+    { id: 'stars', name: 'Stars Relay', description: 'Звёзды' }
+  ];
+  h.run("globalThis.ZetSlayDesign07 = {cardSummary: id => id === 'gift' ? 'Подарки Telegram' : undefined}");
+  for (const [query, expected] of [['AutoGift','gift'], ['auto-gift','gift'], ['ПОДАРКИ telegram','gift'],
+    ['получателя','gift'], ['Звезды','stars'], ['stars_relay','stars'], ['--','']]) {
+    h.context.query = query;
+    assert.equal(h.run("filterPluginCatalog(entries, {query}).map(p => p.id).join(',')"), expected);
+  }
+});
+
+test('display groups and publisher categories remain independently selectable with scopes', () => {
+  const h = harness();
+  h.context.entries = [
+    { id: 'a', category: 'sales', priceRub: 0 },
+    { id: 'b', category: 'chat', priceRub: 10, installed: true },
+    { id: 'c', category: 'sales', priceRub: 20, installed: true },
+  ];
+  h.run("globalThis.ZSCabinetModel = {category: id => ({id:id === 'c' ? 'tools' : 'currency'})}");
+  for (const [cat, scope, expected] of [['group:currency','installed','b'], ['group:currency','free','a'],
+    ['sales','installed','c'], ['group:tools','free',''], ['group:unknown','all','']]) {
+    h.context.filter = {cat,scope};
+    assert.equal(h.run("filterPluginCatalog(entries, filter).map(p=>p.id).join(',')"),expected);
+  }
+});
+
 test('installed and active ordering retain deterministic rarity and name ties', () => {
   const entries = levels.map(p => ({ ...p, installed: p.id.includes('kosell') || p.id.includes('mass-price'), active: p.id.includes('kosell') }));
   assert.deepEqual(sorted(entries, 'installed'), ['zetslay.mass-price-editor', 'zetslay.kosell-rent', 'zetslay.confirm-reminder', 'zetslay.review-reminder', 'zetslay.robux-relay']);
