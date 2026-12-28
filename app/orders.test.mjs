@@ -390,3 +390,45 @@ test('table and details display exact creation in Moscow time, never browser-loc
  app.event('click','[data-order-open]',{dataset:{orderOpen:'MIDNIGHT'}});
  assert.match(app.node('[data-order-detail-body]').innerHTML,/15\.10\.2026, 00:01/);
 });
+
+test('native order period agrees with the existing presets, reset and account change', () => {
+  const app = workspace();
+  app.render([row('a'), row('b','paid',4500,'RUB',at)]);
+  const field = app.node('[data-orders-period-select]');
+  app.event('change','[data-orders-period-select]',{value:'undated'});
+  assert.equal(field.value,'undated');
+  assert.match(app.node('#orders-table-body').innerHTML,/buyer_a/);
+  assert.doesNotMatch(app.node('#orders-table-body').innerHTML,/buyer_b/);
+  app.event('change','[data-orders-period-select]',{value:'custom'});
+  assert.equal(app.node('[data-orders-date-range]').hidden,false);
+  assert.doesNotMatch(app.node('#orders-table-body').innerHTML,/Ничего не найдено/);
+  app.event('click','[data-orders-reset-filters]');
+  assert.equal(field.value,'all');
+  app.event('change','[data-orders-period-select]',{value:'month'});
+  app.run('sessionGeneration++;renderOrderWorkspace()');
+  assert.equal(field.value,'all');
+});
+
+test('adjacent order navigation follows the filtered sort, clamps ends and changes page', () => {
+  const app = workspace();
+  const paid = Array.from({length:11}, (_,i) => row(String(i+10),'paid',1000+i));
+  app.render([...paid,row('refund','refunded',1002)]);
+  app.event('click','[data-orders-filter]',{dataset:{ordersFilter:'active'}});
+  app.event('change','[data-orders-sort]',{value:'amount-desc'});
+  app.event('click','[data-order-open]',{dataset:{orderOpen:'11'}});
+  const move = n => app.event('click','[data-order-shift]',{dataset:{orderShift:String(n)}});
+  move(1);
+  assert.equal(app.node('[data-order-detail-title]').textContent,'#10');
+  assert.equal(app.node('[data-order-position]').textContent,'11 из 11');
+  assert.equal(app.node('[data-orders-page-label]').textContent,'2 / 2');
+  move(1);
+  move(-2);
+  assert.equal(app.node('[data-order-detail-title]').textContent,'#10');
+  move(-1);
+  assert.equal(app.node('[data-order-detail-title]').textContent,'#11');
+  assert.equal(app.node('[data-orders-page-label]').textContent,'1 / 2');
+  app.run('sessionGeneration++');
+  move(1);
+  assert.equal(app.dialog.open,false);
+  assert.equal(app.node('[data-order-detail-body]').innerHTML,'');
+});

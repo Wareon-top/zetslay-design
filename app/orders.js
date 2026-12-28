@@ -84,11 +84,13 @@ function orderRowsMarkup(rows) {
     const meta = OVERVIEW_STATUSES[order.status];
     const initials = Array.from(order.buyer).slice(0, 2).join('').toLocaleUpperCase('ru-RU');
     const id = order.id.startsWith('#') ? order.id : `#${order.id}`;
-    return `<tr>
+    const price = overviewMoney(order.amount, order.currency);
+    const displayPrice = price.length > 13 ? price.replace(/(\d)[\u00a0\u202f](?=\d)/g, '$1 ') : price;
+    return `<tr${price.length > 13 ? ' class="orders-wide-amount"' : ''}>
       <td class="orders-page-order-cell" data-label="Заказ / товар"><button class="orders-page-order" type="button" data-order-open="${overviewEscape(order.id)}" aria-label="Посмотреть заказ ${overviewEscape(id)} ${overviewEscape(order.product)}"><strong>${overviewEscape(id)}</strong> <span title="${overviewEscape(order.product)}">${overviewEscape(order.product)}</span></button></td>
       <td class="orders-page-buyer-cell" data-label="Покупатель"><div class="orders-page-buyer"><span class="orders-page-avatar orders-page-avatar--${orderBuyerTone(order.buyer)}" aria-hidden="true">${overviewEscape(initials)}</span><span><strong title="${overviewEscape(order.buyer)}">${overviewEscape(order.buyer)}</strong><small>FunPay</small></span></div></td>
       <td data-label="Статус"><span class="orders-page-status orders-page-status--${order.status}"><i aria-hidden="true"></i>${meta.label}</span></td>
-      <td class="orders-page-amount" data-label="Сумма"><strong>${overviewEscape(overviewMoney(order.amount, order.currency))}</strong></td>
+      <td class="orders-page-amount" data-label="Сумма"><strong>${overviewEscape(displayPrice)}</strong></td>
       <td class="orders-page-date" data-label="Создан">${orderDateMarkup(order.date, order.sourceDateLabel)}</td>
       <td class="orders-page-row-arrow"><button class="orders-page-detail-button" type="button" data-order-open="${overviewEscape(order.id)}" aria-label="Подробнее о заказе ${overviewEscape(id)}"><svg aria-hidden="true"><use href="#i-chevron"/></svg></button></td>
     </tr>`;
@@ -96,6 +98,9 @@ function orderRowsMarkup(rows) {
 }
 
 function orderEmptyMarkup(model, connected) {
+  if (model.range.error && model.snapshot.loaded && model.orders.length) {
+    return '<tr class="orders-page-empty-row"><td colspan="6"><div class="orders-page-empty orders-date-prompt"><strong>Уточните период</strong><p>Проверьте даты начала и окончания периода.</p></div></td></tr>';
+  }
   const emptySnapshot = model.snapshot.loaded && !model.orders.length;
   const title = !model.snapshot.loaded ? connected ? 'Заказы ещё не загружены' : 'Подключите ваш магазин' : emptySnapshot ? 'В снимке пока нет заказов' : 'Ничего не найдено';
   const description = !model.snapshot.loaded ? connected ? 'Нажмите «Обновить заказы», чтобы получить данные FunPay.' : 'Привяжите FunPay, чтобы видеть заказы и их статусы.' : emptySnapshot ? 'Обновите данные после появления новых заказов на FunPay.' : model.range.error || (model.range.key!=='all'?'В выбранном периоде нет подходящих заказов. Измените даты или другие фильтры.':'Измените запрос или сбросьте фильтры.');
@@ -103,13 +108,42 @@ function orderEmptyMarkup(model, connected) {
   return `<tr class="orders-page-empty-row"><td colspan="6"><div class="orders-page-empty"><span class="orders-page-icon orders-page-icon--amber"><svg><use href="#i-bag"/></svg></span><strong>${title}</strong><p>${description}</p>${button}</div></td></tr>`;
 }
 
+function focusOrderRow(id) {
+  const rows = document.querySelectorAll('.orders-page-order[data-order-open]');
+  Array.from(rows).find(button => button.dataset.orderOpen === id)?.focus();
+}
+
 function closeOrderDetail() {
-  ordersPageState.detailId = null;
   const dialog = document.querySelector('[data-order-dialog]');
+  const id = ordersPageState.detailId;
+  ordersPageState.detailId = null;
   if (!dialog) return;
-  if (dialog.open) dialog.close();
+  if (dialog.open) {
+    dialog.close();
+    if (id && location.hash === '#orders') focusOrderRow(id);
+  }
   const body = dialog.querySelector('[data-order-detail-body]');
   if (body) body.innerHTML = '';
+}
+
+// Move within the filtered order, including across page boundaries. Never open a
+// record from another store after a session or workspace switch.
+function shiftOrderDetail(delta) {
+  if (ordersPageState.detailId == null || ![-1, 1].includes(delta)) return;
+  if (ordersPageState.generation !== sessionGeneration || ordersPageState.scopeKey !== String(selectedStore()?.id || '')) {
+    closeOrderDetail();
+    return;
+  }
+  const model = buildOrdersWorkspace(state.storeContent, ordersPageState);
+  const index = model.filtered.findIndex(order => order.id === ordersPageState.detailId);
+  if (index < 0) { closeOrderDetail(); return; }
+  const next = index + delta;
+  if (!model.filtered[next]) return;
+  ordersPageState.detailId = model.filtered[next].id;
+  ordersPageState.page = Math.floor(next / model.size) + 1;
+  renderOrderWorkspace();
+  const dialog = document.querySelector('[data-order-dialog]');
+  if (dialog) dialog.scrollTop = 0;
 }
 
 function renderOrderDetail(model) {
@@ -118,8 +152,24 @@ function renderOrderDetail(model) {
   if (!dialog || !order) { if (ordersPageState.detailId != null) closeOrderDetail(); return; }
   const title = dialog.querySelector('[data-order-detail-title]');
   const body = dialog.querySelector('[data-order-detail-body]');
+  const position = dialog.querySelector('[data-order-position]');
+  if (position) {
+    const index = model.filtered.findIndex(item => item.id === order.id);
+    const next = index >= 0 && index < model.filtered.length - 1;
+    const previous = index > 0;
+    const nav = position.parentElement;
+    if (nav) nav.hidden = !next && !previous;
+    for (const direction of [-1, 1]) {
+      const button = dialog.querySelector(`[data-order-shift="${direction}"]`);
+      if (button) button.setAttribute('aria-disabled',String(direction === 1 ? !next : !previous));
+    }
+    const label = index < 0 ? '' : `${index+1} из ${model.filtered.length}`;
+    if (position.textContent !== label) position.textContent = label;
+    const result = dialog.querySelector('.e9-copy-result');
+    if (result && title?.textContent !== '#' + order.id.replace(/^#/,'')) result.textContent = '';
+  }
   if (title) title.textContent = order.id.startsWith('#') ? order.id : `#${order.id}`;
-  if (body) body.innerHTML = `<p class="orders-page-detail-product">${overviewEscape(order.product)}</p><dl class="orders-page-detail-fields"><div><dt>Покупатель</dt><dd>${overviewEscape(order.buyer)}</dd></div><div><dt>Статус</dt><dd><span class="orders-page-status orders-page-status--${order.status}"><i aria-hidden="true"></i>${OVERVIEW_STATUSES[order.status].label}</span></dd></div><div><dt>Сумма заказа</dt><dd>${overviewEscape(overviewMoney(order.amount, order.currency))}</dd></div><div><dt>Создан</dt><dd>${order.date == null ? overviewEscape(order.sourceDateLabel || 'FunPay не передал дату заказа') : overviewEscape(new Date(order.date).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'}))}</dd></div><div><dt>Снимок получен</dt><dd>${overviewEscape(new Date(model.snapshot.observedAt).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'}))}</dd></div></dl><p class="orders-page-detail-note">Карточка показывает данные снимка. Изменение статуса и действия на FunPay здесь недоступны.</p>`;
+  if (body) body.innerHTML = `<p class="orders-page-detail-product">${overviewEscape(order.product)}</p><dl class="orders-page-detail-fields"><div><dt>Покупатель</dt><dd>${overviewEscape(order.buyer)}</dd></div><div><dt>Статус</dt><dd><span class="orders-page-status orders-page-status--${order.status}"><i aria-hidden="true"></i>${OVERVIEW_STATUSES[order.status].label}</span></dd></div><div><dt>Сумма заказа</dt><dd>${overviewEscape(overviewMoney(order.amount, order.currency))}</dd></div><div><dt>Создан · МСК</dt><dd>${order.date == null ? overviewEscape(order.sourceDateLabel || 'FunPay не передал дату заказа') : overviewEscape(new Date(order.date).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'}))}</dd></div><div><dt>Обновлено · МСК</dt><dd>${overviewEscape(new Date(model.snapshot.observedAt).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'}))}</dd></div></dl><p class="orders-page-detail-note">Здесь доступен только просмотр. Управлять заказом можно на FunPay.</p>`;
 }
 
 function renderOrderWorkspace() {
@@ -138,6 +188,10 @@ function renderOrderWorkspace() {
   const setText = (name, value) => { const node = root.querySelector(`[data-orders-${name}]`); if (node) node.textContent = value; };
   const snapshot = model.snapshot;
   root.querySelectorAll('[data-orders-period]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.ordersPeriod===model.range.key)));
+  const periodSelect = root.querySelector('[data-orders-period-select]');
+  if (periodSelect) periodSelect.value = model.range.key;
+  const toggle = root.querySelector('.e7-filters');
+  if (toggle) toggle.classList.toggle('has-selection',model.currency !== 'all' || model.sort !== 'newest');
   const dates=root.querySelector('[data-orders-date-range]');if(dates)dates.hidden=model.range.key!=='custom';
   for(const [name,value] of [['from',ordersPageState.from],['to',ordersPageState.to]]){const field=root.querySelector('[data-orders-'+name+']');if(field&&field.value!==value)field.value=value;}
   setText('period-label',model.range.label+' · московское время');
@@ -183,7 +237,7 @@ function renderOrderWorkspace() {
   if (hint) { hint.hidden = !hints.length; hint.textContent = hints.join(' '); }
   const table = root.querySelector('#orders-table-body');
   if (table) table.innerHTML = model.rows.length ? orderRowsMarkup(model.rows) : orderEmptyMarkup(model, connected);
-  setText('list-total', !snapshot.loaded ? 'Ожидает синхронизации' : isFiltered ? `Найдено ${model.filtered.length} из ${model.orders.length}` : `${model.orders.length} заказов в доступной истории`);
+  setText('list-total', !snapshot.loaded ? 'Ожидает синхронизации' : model.range.error ? 'Проверьте даты' : isFiltered ? `Найдено ${model.filtered.length} из ${model.orders.length}` : `${model.orders.length} заказов в доступной истории`);
   setText('count', !snapshot.loaded ? 'Заказы ещё не загружены' : model.filtered.length ? `${model.start + 1}–${model.start + model.rows.length} из ${model.filtered.length} заказов` : 'Нет заказов для отображения');
   setText('page-label', `${model.page} / ${model.pages}`);
   const size = root.querySelector('[data-orders-page-size]');
@@ -209,15 +263,34 @@ async function refreshOrderWorkspace() {
   }
 }
 
+// WebKit can defer change until blur. Apply a native date selection immediately
+// and skip the subsequent change event if the value has already been applied.
+function applyOrderDate(field) {
+  const key = field.matches('[data-orders-from]') ? 'from' : field.matches('[data-orders-to]') ? 'to' : null;
+  if (!key) return false;
+  if (ordersPageState[key] !== field.value || ordersPageState.period !== 'custom') {
+    ordersPageState[key] = field.value;
+    ordersPageState.period = 'custom';
+    ordersPageState.page = 1;
+    renderOrderWorkspace();
+  }
+  return true;
+}
 document.addEventListener('input', event => {
-  if (typeof state === 'undefined' || !event.target.matches('[data-orders-search]')) return;
+  if (typeof state === 'undefined' || applyOrderDate(event.target) || !event.target.matches('[data-orders-search]')) return;
   ordersPageState.query = event.target.value;
   ordersPageState.page = 1;
   renderOrderWorkspace();
 });
 document.addEventListener('change', event => {
   if (typeof state === 'undefined') return;
-  for(const key of ['from','to'])if(event.target.matches('[data-orders-'+key+']')){ordersPageState[key]=event.target.value;ordersPageState.period='custom';ordersPageState.page=1;renderOrderWorkspace();return;}
+  if (event.target.matches('[data-orders-period-select]') && Object.hasOwn(ORDER_PERIODS,event.target.value)) {
+    ordersPageState.period = event.target.value;
+    ordersPageState.page = 1;
+    renderOrderWorkspace();
+    return;
+  }
+  if (applyOrderDate(event.target)) return;
   for (const [selector, key] of [['[data-orders-currency]', 'currency'], ['[data-orders-sort]', 'sort'], ['[data-orders-page-size]', 'size']]) {
     if (event.target.matches(selector)) { ordersPageState[key] = event.target.value; ordersPageState.page = 1; renderOrderWorkspace(); return; }
   }
@@ -227,14 +300,30 @@ document.addEventListener('click', event => {
   if (event.target.closest('[data-order-close]')) { closeOrderDetail(); return; }
   const root = event.target.closest('[data-orders-workspace]');
   if (!root) return;
+  const shift = event.target.closest('[data-order-shift]');
+  if (shift) { shiftOrderDetail(Number(shift.dataset.orderShift)); return; }
   if (event.target.closest('[data-orders-refresh]')) { refreshOrderWorkspace(); return; }
   const period=event.target.closest('[data-orders-period]');
   if(period&&Object.hasOwn(ORDER_PERIODS,period.dataset.ordersPeriod)){ordersPageState.period=period.dataset.ordersPeriod;ordersPageState.page=1;renderOrderWorkspace();return;}
   const filter = event.target.closest('[data-orders-filter]');
   if (filter) { ordersPageState.status = filter.dataset.ordersFilter; ordersPageState.page = 1; renderOrderWorkspace(); return; }
-  if (event.target.closest('[data-orders-reset-filters]')) { Object.assign(ordersPageState, { query: '', status: 'all', currency: 'all', sort: 'newest', period:'all', from:'', to:'', page: 1 }); renderOrderWorkspace(); return; }
+  if (event.target.closest('[data-orders-reset-filters]')) {
+    Object.assign(ordersPageState, { query: '', status: 'all', currency: 'all', sort: 'newest', period:'all', from:'', to:'', page: 1 });
+    renderOrderWorkspace();
+    if (window.ZetSlayDesign07) root.querySelector('[data-orders-filter="all"]')?.focus();
+    return;
+  }
   const page = event.target.closest('[data-orders-page]');
-  if (page && !page.disabled) { ordersPageState.page += page.dataset.ordersPage === 'prev' ? -1 : 1; renderOrderWorkspace(); return; }
+  if (page && !page.disabled) {
+    ordersPageState.page += page.dataset.ordersPage === 'prev' ? -1 : 1;
+    renderOrderWorkspace();
+    if (window.ZetSlayDesign07) {
+      const first = root.querySelector('.orders-page-order');
+      first?.focus({preventScroll:true});
+      first?.scrollIntoView({block:'start'});
+    }
+    return;
+  }
   const open = event.target.closest('[data-order-open]');
   if (open) {
     const model = buildOrdersWorkspace(state.storeContent, ordersPageState);
@@ -246,7 +335,14 @@ document.addEventListener('click', event => {
   }
 });
 const orderDetailDialog = document.querySelector('[data-order-dialog]');
-orderDetailDialog?.addEventListener('close', () => { ordersPageState.detailId = null; const body = orderDetailDialog.querySelector('[data-order-detail-body]'); if (body) body.innerHTML = ''; });
+orderDetailDialog?.addEventListener('close', () => {
+  if (orderDetailDialog.open) return;
+  const id = ordersPageState.detailId;
+  ordersPageState.detailId = null;
+  const body = orderDetailDialog.querySelector('[data-order-detail-body]');
+  if (body) body.innerHTML = '';
+  if (id && location.hash === '#orders') focusOrderRow(id);
+});
 orderDetailDialog?.addEventListener('click', event => {
   if (event.target !== orderDetailDialog) return;
   const rect = orderDetailDialog.getBoundingClientRect();

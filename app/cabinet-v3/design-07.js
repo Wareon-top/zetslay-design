@@ -12,6 +12,8 @@
     "chat": "M4 4h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H9l-5 3v-3H3V5a1 1 0 0 1 1-1Z",
     "box": "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
     "stock": "m3 7 9-5 9 5v10l-9 5-9-5Zm0 0 9 5 9-5m-9 5v10M8 4l9 5",
+    "calendar": "M6 3v4m12-4v4M3 10h18M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z",
+    "copy": "M9 9h11v12H9zM15 6V3H4v12h2",
     "controls": "M3 6h3m4 0h11M3 12h11m4 0h3M3 18h4m4 0h10M8 4v4m8 2v4m-7 2v4",
     "plug": "M8 3v5m8-5v5M6 8h12v3a6 6 0 0 1-12 0ZM12 17v4",
     "chart": "M3 3v17h18M7 14l4-5 4 2 6-7",
@@ -350,28 +352,73 @@
   function orders(root) {
     const filters = $('.orders-page-controls', root);
     if (!filters || $('.e7-filters',root)) return;
+    const search = $('[data-orders-search]', root);
+    search.placeholder = 'Номер, товар или ник…';
+    const panel = $('.orders-page-panel',root);
+    const tabs = $('.orders-page-tabs',panel);
+    panel.prepend(tabs);
+    $('.orders-page-toolbar',panel).after($('[data-orders-date-range]',root),$('.orders-page-panel__heading',panel));
+    // Keep the native button as the single keyboard action. Let pointer users open
+    // a row from any cell without interfering with text selection.
+    panel.addEventListener('click', event => {
+      if (event.target.closest('button,a,input,select') || window.getSelection()?.isCollapsed === false) return;
+      const row = event.target.closest('#orders-table-body tr');
+      if (row) $('.orders-page-order',row)?.click();
+    });
+    // Keep the original presets for classic mode. One native picker fits all nine on a phone.
+    const period = document.createElement('label');
+    period.className = 'e9-period';
+    period.innerHTML = icon('calendar') + '<select aria-label="Период заказов по Москве" data-orders-period-select></select>';
+    const select = $('select',period);
+    for (const button of root.querySelectorAll('[data-orders-period]')) {
+      const active = button.getAttribute('aria-pressed') === 'true';
+      select.add(new Option(button.textContent,button.dataset.ordersPeriod,active,active));
+    }
+    filters.before(period);
     filters.id = 'e7-order-options';
     const toggle = document.createElement('button');
     toggle.type = 'button';
     toggle.className = 'e7-filters';
-    toggle.innerHTML = icon('controls');
-    toggle.setAttribute('aria-label','Валюта и сортировка');
+    toggle.innerHTML = icon('controls') + '<span>Фильтры</span>';
+    toggle.setAttribute('aria-label','Фильтры по валюте и сортировка');
     toggle.setAttribute('aria-controls',filters.id);
     toggle.setAttribute('aria-expanded','false');
     toggle.addEventListener('click', () => {
       toggle.setAttribute('aria-expanded',String(toggle.getAttribute('aria-expanded') !== 'true'));
     });
     filters.before(toggle);
-    root.addEventListener('click', event => {
-      if (!event.target.closest('[data-orders-reset-filters],[data-orders-period]')) return;
-      requestAnimationFrame(() => {
-        const active = $('[data-orders-period][aria-pressed=true]',root);
-        if (!active) return;
-        const pane = active.parentElement;
-        const x = active.getBoundingClientRect().left - pane.getBoundingClientRect().left;
-        if (x < 0 || x + active.offsetWidth > pane.clientWidth) pane.scrollLeft += x - 6;
-      });
+    const dialog = $('[data-order-dialog]',root);
+    $('[data-order-detail-title]',dialog).insertAdjacentHTML('afterend',
+      '<button class="e9-copy" type="button" aria-label="Скопировать номер заказа" title="Скопировать номер заказа">' +
+      icon('copy') + '</button><span class="e9-copy-result" role="status"></span>');
+    const copy = $('.e9-copy',dialog);
+    const result = $('.e9-copy-result',dialog);
+    let timer;
+    function clearCopy() {
+      clearTimeout(timer);
+      text(result,'');
+    }
+    dialog.addEventListener('close',clearCopy);
+    copy.addEventListener('click',async () => {
+      const id = ordersPageState.detailId;
+      if (!id || !dialog.open) return;
+      clearCopy();
+      let message;
+      try {
+        await navigator.clipboard.writeText(id);
+        message = 'Скопировано';
+      } catch {
+        message = 'Выделите номер и скопируйте вручную';
+      }
+      if (!dialog.open || ordersPageState.detailId !== id) return;
+      text(result,message);
+      timer = setTimeout(clearCopy,2600);
     });
+    dialog.querySelector('footer').insertAdjacentHTML('beforebegin',
+      '<div class="e9-adjacent"><button type="button" data-order-shift="-1">' + icon('right') +
+      'Предыдущий</button><span aria-live="polite" data-order-position></span>' +
+      '<button type="button" data-order-shift="1">Следующий' + icon('right') + '</button></div>');
+    root.classList.add('e9-orders');
   }
 
   const staleAfterMs = 180000;
