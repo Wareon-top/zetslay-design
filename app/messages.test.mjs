@@ -232,7 +232,7 @@ test('loaded empty snapshot differs from unavailable and filtered-empty states',
   assert.match(app.node('[data-messages-list]').innerHTML, /Подключите магазин/);
   assert.equal(app.node('[data-messages-refresh]').disabled, true);
   app.render([]);
-  assert.match(app.node('[data-messages-list]').innerHTML, /В снимке нет сообщений/);
+  assert.match(app.node('[data-messages-list]').innerHTML, /Сообщений пока нет/);
   assert.equal(app.node('[data-messages-total]').textContent, '0');
   app.render([], { observedAt: null });
   assert.match(app.node('[data-messages-list]').innerHTML, /ещё не загружена/);
@@ -380,4 +380,16 @@ test('late archive page never enters another session and failed pagination prese
   app.render([msg('91')]); app.run('messagesPageState.archive={total:2,hasMore:true,nextCursor:"77"}; apiRequest=async()=>{throw {code:"PROXY_TIMEOUT"}}');
   await app.run('loadMessagesArchive()');
   assert.match(app.body.innerHTML, /Здравствуйте/); assert.equal(app.run('messagesPageState.archive.nextCursor'), '77');
+});
+
+test('system updates do not inherit a seller prefix or change the last human sender', () => {
+  const app = workspace();
+  const rows = [msg('a','Выдал заказ','seller'),msg('a','Оплата подтверждена','system')];
+  app.render(rows);
+  const html = app.node('[data-messages-list]').innerHTML;
+  assert.match(html,/FunPay: <\/b>Оплата подтверждена/);
+  assert.doesNotMatch(html,/Вы: /);
+  assert.match(html,/data-waiting="false"/);
+  app.render([msg('a','Спасибо','buyer'),rows[1]]);
+  assert.match(app.node('[data-messages-list]').innerHTML,/data-waiting="true"/);
 });

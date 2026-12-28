@@ -117,6 +117,26 @@ function messagesTranscript(thread, query = '', activeIndex = -1) {
   return { html, count };
 }
 
+function messagesThreadRow(item, selected) {
+  const last = item.messages.at(-1);
+  const waiting = item.lastSender === 'buyer';
+  const date = item.date == null ? null : new Date(item.date);
+  const stamp = !date ? messagesEscape(item.sourceDateLabel) :
+    date.toDateString() === new Date().toDateString()
+      ? date.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })
+      : date.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' });
+  const preview = last.sender === 'seller' ? '<b>Вы: </b>' : last.sender === 'system' ? '<b>FunPay: </b>' : '';
+  return `<button class="messages-page-thread${selected ? ' is-active' : ''}" type="button" data-messages-thread="${messagesEscape(item.id)}" aria-pressed="${selected}" data-waiting="${waiting}">
+    ${messagesAvatar(item.name)}
+    <span class="messages-page-thread-content">
+      <span><strong>${messagesEscape(item.name)}</strong><small title="${date ? date.toLocaleString('ru-RU') : stamp}">${stamp}</small></span>
+      <span class="messages-page-preview">${preview}${messagesEscape(item.preview)}</span>
+      <span class="messages-page-thread-foot">FunPay <span>${item.messages.length} сообщ.</span></span>
+    </span>
+    ${waiting ? '<span class="sr-only">Ждёт ответа</span>' : ''}
+  </button>`;
+}
+
 function messagesEmpty(title, description, action = '') {
   return `<div class="messages-page-empty"><span>${messagesIcon('chat')}</span><strong>${title}</strong><p>${description}</p>${action}</div>`;
 }
@@ -192,9 +212,9 @@ function renderMessagesWorkspace() {
   });
   root.querySelectorAll('[data-messages-filter-count]').forEach(count => { count.textContent = String(model.counts[count.dataset.messagesFilterCount] || 0); });
   const list = node('list');
-  if (list) list.innerHTML = model.filtered.length ? model.filtered.map(item => `<button class="messages-page-thread${item.id === thread?.id ? ' is-active' : ''}" type="button" data-messages-thread="${messagesEscape(item.id)}" aria-pressed="${item.id === thread?.id}">${messagesAvatar(item.name)}<span class="messages-page-thread-content"><span><strong>${messagesEscape(item.name)}</strong><small>${item.date == null ? messagesEscape(item.sourceDateLabel) : messagesEscape(new Date(item.date).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }))}</small></span><span class="messages-page-preview">${item.lastSender === 'seller' ? '<b>Вы: </b>' : ''}${messagesEscape(item.preview)}</span><span class="messages-page-thread-foot">FunPay <span>${item.messages.length} сообщ.</span></span></span></button>`).join('') : messagesEmpty(!model.loaded ? connected ? 'Переписка ещё не загружена' : 'Подключите магазин' : model.threads.length ? 'Диалогов не найдено' : 'В снимке нет сообщений', !model.loaded ? connected ? 'Нажмите «Обновить переписку».' : 'Завершите подключение FunPay в кабинете.' : model.threads.length ? 'Измените запрос или фильтр.' : 'Обновите снимок после новых сообщений на FunPay.', !model.loaded && !connected ? '<button class="button button--primary" type="button" data-open-connect>Подключить FunPay</button>' : model.threads.length ? '<button type="button" data-messages-reset>Сбросить фильтры</button>' : '');
+  if (list) list.innerHTML = model.filtered.length ? model.filtered.map(item => messagesThreadRow(item, item.id === thread?.id)).join('') : messagesEmpty(!model.loaded ? connected ? 'Переписка ещё не загружена' : 'Подключите магазин' : model.threads.length ? 'Диалогов не найдено' : 'Сообщений пока нет', !model.loaded ? connected ? 'Нажмите «Обновить переписку».' : 'Завершите подключение FunPay в кабинете.' : model.threads.length ? 'Измените запрос или фильтр.' : 'Здесь появятся сообщения покупателей с FunPay.', !model.loaded && !connected ? '<button class="button button--primary" type="button" data-open-connect>Подключить FunPay</button>' : model.threads.length ? '<button type="button" data-messages-reset>Сбросить фильтры</button>' : '');
   setText('name', thread?.name || 'Ваши диалоги');
-  setText('meta', thread ? `${thread.messages.length} загруженных сообщений · FunPay` : 'Выберите диалог из списка');
+  setText('meta', thread ? (thread.lastSender === 'buyer' ? 'Ждёт ответа' : thread.lastSender === 'seller' ? 'Отвечено' : 'Диалог FunPay') : 'Выберите диалог из списка');
   if (node('avatar')) node('avatar').innerHTML = thread ? messagesAvatar(thread.name) : `<span class="messages-page-avatar">${messagesIcon('chat')}</span>`;
   ['find-toggle', 'info'].forEach(name => { if (node(name)) node(name).disabled = !thread; });
   if (node('find-toggle')) { node('find-toggle').setAttribute('aria-expanded', String(Boolean(thread && messagesPageState.findOpen))); }
@@ -202,7 +222,7 @@ function renderMessagesWorkspace() {
   if (node('find') && node('find').value !== messagesPageState.findQuery) node('find').value = messagesPageState.findQuery;
   const firstTranscript = thread ? messagesTranscript(thread, messagesPageState.findQuery) : { html: '', count: 0 };
   messagesPageState.matchIndex = firstTranscript.count ? Math.min(Math.max(0, messagesPageState.matchIndex), firstTranscript.count - 1) : 0;
-  setText('matches', messagesPageState.findQuery.trim() ? firstTranscript.count ? `${messagesPageState.matchIndex + 1} / ${firstTranscript.count}` : 'Нет совпадений' : 'Поиск в снимке');
+  setText('matches', messagesPageState.findQuery.trim() ? firstTranscript.count ? `${messagesPageState.matchIndex + 1} / ${firstTranscript.count}` : 'Нет совпадений' : 'Поиск по чату');
   root.querySelectorAll('[data-messages-match]').forEach(button => { button.disabled = !firstTranscript.count; });
   const body = node('body');
   const key = JSON.stringify([messagesPageState.generation, thread?.id, messagesPageState.findQuery, messagesPageState.matchIndex,thread?.messages.map(m=>[m.id,m.text,m.sender,m.date,m.sourceDateLabel])]);
@@ -220,7 +240,12 @@ function renderMessagesWorkspace() {
   setText('date-note', thread && thread.messages.some(message => message.date == null && !message.sourceDateLabel) ? 'FunPay не передал дату части сообщений. Они упорядочены по ID источника, если он доступен.' : thread?.messages.some(message => message.sourceDateLabel && message.date == null) ? 'Даты показаны как на FunPay. Год и часовой пояс не добавляются.' : 'Показана загруженная переписка.');
   renderMessagesInfo(model);
   if (!messagesPolling.observer && typeof MutationObserver === 'function') {
-    messagesPolling.observer = new MutationObserver(updateMessagesPolling);
+    // The router reveals a pre-rendered view without necessarily re-rendering it.
+    // Run the same capability check as on first load, before any thread click.
+    messagesPolling.observer = new MutationObserver(() => {
+      if (!root.hidden && authState.user) renderMessagesWorkspace();
+      else updateMessagesPolling();
+    });
     messagesPolling.observer.observe(root, { attributes: true, attributeFilter: ['hidden'] });
   }
   updateMessagesPolling();
@@ -279,12 +304,13 @@ async function loadMessagesArchive() {
 function selectMessagesThread(id) {
   const model = buildMessagesWorkspace(messagesContent(), messagesPageState);
   if (!model.threads.some(thread => thread.id === id)) return;
-  if (messagesPageState.selectedId !== id) { messagesPageState.findQuery = ''; messagesPageState.matchIndex = 0; messagesPageState.bodyKey = null; closeMessagesInfo(); }
+  if (!messagesPageState.mobileOpen && typeof window !== 'undefined' && window.matchMedia?.('(max-width: 899px)').matches) messagesPageState.bodyKey = null;
+  if (messagesPageState.selectedId !== id) { messagesPageState.findOpen = false; messagesPageState.findQuery = ''; messagesPageState.matchIndex = 0; messagesPageState.bodyKey = null; closeMessagesInfo(); }
   messagesPageState.selectedId = id;
   messagesPageState.mobileOpen = true;
   renderMessagesWorkspace();
   const root = document.querySelector('[data-messages-workspace]');
-  root?.querySelector(typeof window !== 'undefined' && window.matchMedia?.('(max-width: 700px)').matches ? '[data-messages-back]' : '[data-messages-body]')?.focus({ preventScroll: true });
+  root?.querySelector(typeof window !== 'undefined' && window.matchMedia?.(window.ZetSlayDesign07 ? '(max-width: 899px)' : '(max-width: 700px)').matches ? '[data-messages-back]' : '[data-messages-body]')?.focus({ preventScroll: true });
 }
 
 if (typeof document !== 'undefined' && document.addEventListener) {
@@ -299,10 +325,24 @@ if (typeof document !== 'undefined' && document.addEventListener) {
     if (!root) return;
     const button = event.target.closest('button');
     if (!button || button.disabled) return;
-    if (button.hasAttribute('data-messages-thread')) selectMessagesThread(button.dataset.messagesThread);
+    if (button.hasAttribute('data-messages-thread')) {
+      // Rendering replaces the clicked button. Fetch the selected thread here,
+      // before subsequent document listeners lose the original workspace.
+      const id = button.dataset.messagesThread;
+      selectMessagesThread(id);
+      if (messagesPageState.selectedId === id && /^[1-9]\d{0,19}$/.test(id) && typeof refreshMessagesThread === 'function') {
+        refreshMessagesThread({ selected: true });
+      }
+    }
     if (button.hasAttribute('data-messages-filter')) { messagesPageState.actor = button.dataset.messagesFilter; renderMessagesWorkspace(); }
     if (button.hasAttribute('data-messages-reset')) { messagesPageState.query = ''; messagesPageState.actor = 'all'; renderMessagesWorkspace(); }
-    if (button.hasAttribute('data-messages-back')) { messagesPageState.mobileOpen = false; renderMessagesWorkspace(); Array.from(root.querySelectorAll('[data-messages-thread]')).find(item => item.dataset.messagesThread === messagesPageState.selectedId)?.focus({ preventScroll: true }); }
+    if (button.hasAttribute('data-messages-back')) {
+      messagesPageState.mobileOpen = false;
+      renderMessagesWorkspace();
+      const current = Array.from(root.querySelectorAll('[data-messages-thread]')).find(item => item.dataset.messagesThread === messagesPageState.selectedId);
+      (current || root.querySelector('[data-messages-search]'))?.focus({ preventScroll: true });
+      current?.scrollIntoView?.({ block: 'nearest' });
+    }
     if (button.hasAttribute('data-messages-refresh')) refreshMessagesWorkspace();
     if (button.hasAttribute('data-messages-archive')) loadMessagesArchive();
     if (button.hasAttribute('data-messages-find-toggle') || button.hasAttribute('data-messages-find-close')) {
@@ -329,6 +369,10 @@ if (typeof document !== 'undefined' && document.addEventListener) {
     if (event.target.matches('[data-messages-dialog]')) closeMessagesInfo();
   }, true);
   document.addEventListener('keydown', event => {
+    if (event.key === 'Enter' && !event.isComposing && event.target.matches?.('[data-messages-find]')) {
+      event.preventDefault();
+      document.querySelector(event.shiftKey ? '[data-messages-match="prev"]' : '[data-messages-match="next"]')?.click();
+    }
     if (event.key === 'Escape' && event.target.closest('[data-messages-findbar]')) {
       messagesPageState.findOpen = false; messagesPageState.findQuery = ''; messagesPageState.matchIndex = 0;
       renderMessagesWorkspace();

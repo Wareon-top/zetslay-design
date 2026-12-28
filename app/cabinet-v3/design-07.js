@@ -13,6 +13,7 @@
     "box": "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
     "stock": "m3 7 9-5 9 5v10l-9 5-9-5Zm0 0 9 5 9-5m-9 5v10M8 4l9 5",
     "calendar": "M6 3v4m12-4v4M3 10h18M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z",
+    "more": "M5 11a1 1 0 1 0 0 2 1 1 0 1 0 0-2m7 0a1 1 0 1 0 0 2 1 1 0 1 0 0-2m7 0a1 1 0 1 0 0 2 1 1 0 1 0 0-2",
     "copy": "M9 9h11v12H9zM15 6V3H4v12h2",
     "controls": "M3 6h3m4 0h11M3 12h11m4 0h3M3 18h4m4 0h10M8 4v4m8 2v4m-7 2v4",
     "plug": "M8 3v5m8-5v5M6 8h12v3a6 6 0 0 1-12 0ZM12 17v4",
@@ -421,6 +422,99 @@
     root.classList.add('e9-orders');
   }
 
+  function messages(root) {
+    if (root.classList.contains('e9-messages')) return;
+    const chat = $('.messages-page-chat',root);
+    const tools = $('.messages-page-chat-tools',chat);
+    const quick = $('.messages-page-quick',chat);
+    const sidebar = $('.messages-page-sidebar',root);
+    const body = $('[data-messages-body]',chat);
+    const reply = $('[data-messages-text]',chat);
+    const search = $('[data-messages-search]',sidebar);
+    search.placeholder = 'Имя, ID или текст…';
+    $('[data-messages-find]',chat).placeholder = 'Поиск в чате…';
+    reply.rows = 1;
+    reply.title = 'Enter — отправить · Shift+Enter — новая строка';
+    for (const field of [search,reply,$('[data-messages-find]',chat)]) {
+      field.name = field === reply ? 'reply' : field === search ? 'dialogs' : 'find';
+      field.autocomplete = 'off';
+    }
+    const panels = [];
+    function disclosure(parent, name, label, symbol, content, caption = '') {
+      const area = document.createElement('div');
+      area.className = 'e9-tools e9-' + name;
+      area.innerHTML = '<button type="button" class="e9-trigger" aria-expanded="false" aria-label="'+label+
+        '" title="'+label+'" aria-controls="msg-'+name+'">'+icon(symbol)+caption+'</button>';
+      parent.append(area);
+      const button = area.firstElementChild;
+      content.id = 'msg-' + name;
+      content.hidden = true;
+      area.append(content);
+      const close = () => { content.hidden = true; button.setAttribute('aria-expanded','false'); };
+      panels.push({area,button,content,close});
+      button.addEventListener('click',() => {
+        if (!content.hidden) return close();
+        panels.forEach(panel => panel.close());
+        content.hidden = false;
+        button.setAttribute('aria-expanded','true');
+      });
+      return area;
+    }
+
+    const settings = $('.messages-page-sidebar-controls',root);
+    const poll = $('[data-messages-poll-toggle]',root);
+    poll.innerHTML = icon('refresh')+'<span>Автообновление</span>';
+    disclosure($('.messages-page-sidebar-top',sidebar),'preferences','Порядок и автообновление','controls',settings);
+    const extra = document.createElement('div');
+    const info = $('[data-messages-info]',tools);
+    const external = $('[data-messages-external]',tools);
+    info.append('О диалоге');
+    external.append('Открыть на FunPay');
+    extra.append(info,external);
+    disclosure(tools,'more','Действия с диалогом','more',extra);
+    const bottom = $('.messages-page-compose-bottom',chat);
+    bottom.prepend(disclosure(bottom,'replies','Быстрые ответы и шаблоны','chat',quick,'<span>Быстрые ответы</span>'));
+    const closeOutside = e => {
+      for (const panel of panels) if (!panel.content.hidden && !panel.area.contains(e.target)) panel.close();
+    };
+    document.addEventListener('pointerdown',closeOutside);
+    document.addEventListener('focusin',closeOutside);
+    window.addEventListener('hashchange',()=>panels.forEach(panel=>panel.close()));
+    // A pointer click need not transfer keyboard focus to a button in WebKit.
+    document.addEventListener('keydown',e => {
+      if (e.key !== 'Escape' || root.hidden) return;
+      const panel = panels.find(item => !item.content.hidden);
+      if (panel) {
+        e.preventDefault();
+        panel.close();
+        panel.button.focus({preventScroll:true});
+      }
+    });
+    root.addEventListener('click',e => {
+      if (e.target.closest('[data-messages-quick]')) panels.forEach(panel => panel.close());
+      if (e.target.closest('[data-messages-info],[data-messages-external]')) {
+        const panel = panels.find(item => item.content === extra);
+        panel.close();
+        panel.button.focus({preventScroll:true});
+      }
+    });
+    const age = document.createElement('small');
+    age.className = 'e7-chat-age';
+    $('.messages-page-history',chat).prepend(age);
+    root.classList.add('e9-messages');
+
+    // Keep the latest message in view as the editor grows. Leave readers of
+    // earlier messages at their current position, including after a refresh.
+    let height = 0;
+    new ResizeObserver(() => {
+      if (!body.clientHeight) return;
+      if ((!height || body.scrollHeight - body.scrollTop - height < 40) && !messagesPageState.findQuery)
+        body.scrollTop = body.scrollHeight;
+      height = body.clientHeight;
+    }).observe(body);
+    if (typeof renderMessageActions === 'function') renderMessageActions();
+  }
+
   const staleAfterMs = 180000;
   let health = {};
   const syncedViews = new Set(['dashboard','orders','messages','lots','finance']);
@@ -430,6 +524,7 @@
     const root = $('.view.is-active[data-view]');
     if (root?.dataset.view === 'plugins') catalogueAccess(root);
     if (root?.dataset.view === 'orders') orders(root);
+    if (root?.dataset.view === 'messages') messages(root);
     if (!root || !syncedViews.has(root.dataset.view)) return;
     const store = selectedStore();
     const ok = store?.status === 'connected_read_only';

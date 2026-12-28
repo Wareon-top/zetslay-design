@@ -49,3 +49,20 @@ test('lost response remains unresolved and explicit result request reuses the id
 test('late send result cannot enter another account or store',async()=>{const a=ready();let resolve;const pending=new Promise(r=>resolve=r);a.context.mockApi=async path=>path.endsWith('/send')?pending:{sendEnabled:true,operations:[]};a.run('apiRequest=mockApi;');a.event('input','[data-messages-text]',{value:'PRIVATE_BUYER_REPLY'});const sending=a.run('sendMessagesText()');a.run("sessionGeneration++;authState.token='other';authState.user={id:'two'};renderMessagesWorkspace();");resolve({operation:{id:'old',threadId:'123',status:'sent'},message:{id:'12',threadId:'123',sender:'seller',text:'PRIVATE_BUYER_REPLY'},observedAt:at});await sending;assert.equal(a.run("messagesContent().messages.some(m=>m.id==='12')"),false);assert.equal(a.node('[data-messages-text]').value,'');});
 test('numeric source IDs are authoritative even when dates disagree; system updates do not hide a buyer awaiting answer',()=>{const a=ready(),m=a.model([{id:'9007199254740993',threadId:'123',buyer:'Buyer',sender:'buyer',text:'Old',createdAt:'2026-10-03T11:59:00Z'},{id:'9007199254740994',threadId:'123',buyer:'Buyer',sender:'system',text:'Event',createdAt:'2026-10-03T10:00:00Z'}]);assert.deepEqual(m.threads[0].messages.map(x=>x.text),['Old','Event']);assert.equal(m.threads[0].lastSender,'buyer');assert.equal(m.counts.buyer,1);});
 test('opening another thread starts at its latest message and unchanged refresh preserves reading position',()=>{const a=ready();a.body.scrollTop=5;a.run("selectMessagesThread('456');");assert.equal(a.body.scrollTop,a.body.scrollHeight);a.body.scrollTop=50;a.run('renderMessagesWorkspace();');assert.equal(a.body.scrollTop,50);});
+
+test('opening a thread reads that recipient once and a background merge preserves reading position', async () => {
+  const app = ready();
+  const reads = [];
+  app.context.read = async path => {
+    reads.push(path);
+    return { messages: [] };
+  };
+  app.run('apiRequest = read');
+  app.event('click', '[data-messages-thread]', {dataset: { messagesThread: '456' }});
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(reads, ['/api/v1/funpay/threads/456?storeId=store']);
+  app.body.scrollTop = 90;
+  app.run("mergeMessagesHistory([{threadId:'456',id:'12',text:'Hi again',sender:'buyer'}],{live:true});renderMessagesWorkspace()");
+  assert.match(app.body.innerHTML, /Hi again/);
+  assert.equal(app.body.scrollTop, 90);
+});

@@ -17,7 +17,6 @@ function mergeMessagesHistory(rows,{live=false,observedAt=null}={}){
  for(const m of rows||[])if(typeof m?.id==='string'&&typeof m.threadId==='string')map.set(JSON.stringify([m.threadId,m.id]),m);
  messagesPageState[live?'liveMessages':'history']=[...map.values()];
  if(messageDate(observedAt)!=null&&(!messagesPageState.archiveObservedAt||messageDate(observedAt)>messageDate(messagesPageState.archiveObservedAt)))messagesPageState.archiveObservedAt=observedAt;
- messagesPageState.bodyKey=null;
 }
 let messagesSyncList=async()=>{};
 function messagesOutboxMarkup(threadId){
@@ -36,19 +35,20 @@ function renderMessageActions(){
  const connected=selectedStore()?.status==='connected_read_only',busy=thread&&messagesActions.sending.has(thread.id),blocked=thread&&[...messagesActions.operations.values()].some(r=>r.threadId===thread.id&&messageUnresolved(r));
  const enabled=Boolean(thread&&/^[1-9]\d{0,19}$/.test(thread.id)&&connected&&messagesActions.capabilities?.sendEnabled);
  const draft=thread?messagesDraft(thread.id):'',input=node('text');
- if(input){if(input.value!==draft)input.value=draft;input.disabled=!enabled||busy;input.style&&(input.style.height='auto');if(input.style)input.style.height=Math.min(160,Math.max(64,input.scrollHeight))+'px';}
- if(node('send')){node('send').disabled=!enabled||busy||blocked||!messageTextValid(draft);node('send').innerHTML=`<span>${busy?'Отправляем…':'Отправить'}</span>${messagesIcon('send')}`;}
+ if(input){if(input.value!==draft)input.value=draft;input.disabled=!enabled||busy;input.style&&(input.style.height='auto');if(input.style)input.style.height=Math.min(160,Math.max(root.classList?.contains?.('e9-messages') ? 44 : 64,input.scrollHeight))+'px';}
+ if(node('send')){node('send').setAttribute('aria-label',busy?'Отправляем…':'Отправить сообщение');node('send').disabled=!enabled||busy||blocked||!messageTextValid(draft);node('send').innerHTML=`<span>${busy?'Отправляем…':'Отправить'}</span>${messagesIcon('send')}`;}
  if(node('recipient'))node('recipient').textContent=thread?'Ответ для '+thread.name:'Выберите покупателя';
  if(node('draft-state'))node('draft-state').textContent=draft?(messageCanContainSecret(draft)?'Секреты не сохраняются':'Черновик в этой вкладке'):'';
  if(node('text-count')){node('text-count').textContent=draft.length+' / 1000';node('text-count').classList.toggle('is-over-limit',draft.length>1000);}
  root.querySelectorAll('[data-messages-quick]').forEach(b=>b.disabled=!enabled||busy||blocked);
  if(node('compose-hint'))node('compose-hint').textContent=!thread?'Выберите диалог для ответа.':!connected?'Отправка доступна после проверки подключения магазина.':messagesActions.metaLoading&&!messagesActions.capabilities?'Проверяем доступ к отправке…':!enabled?messagesActions.capabilities?.reason==='PROXY_EXPIRED'?'Срок управляемого прокси истёк. Продлите его в профиле.':messagesActions.capabilities?.reason==='PROXY_REVOKED'?'Прокси отозван. Запросите замену в профиле.':'Отправка недоступна: нужен активный тариф и установленный серверный модуль.':blocked?'Дождитесь результата предыдущей отправки или проверьте неопределённый результат.':'Enter — отправить · Shift+Enter — новая строка';
+ node('compose')?.classList?.toggle('e9-ready',enabled&&!blocked);
  const error=messageCanContainSecret(draft)?'Не отправляйте Golden Key, токены ботов и адреса прокси покупателям.':draft.length>1000?'Текст длиннее лимита. Сократите его до 1000 символов.':messagesActions.error;
  if(node('compose-error')){node('compose-error').hidden=!error;node('compose-error').textContent=error;}
  if(node('outbox'))node('outbox').innerHTML=thread?messagesOutboxMarkup(thread.id):'';
- if(node('pin')){node('pin').disabled=!thread;node('pin').setAttribute('aria-pressed',String(Boolean(thread&&messagesActions.pins.has(thread.id))));}
+ if(node('pin')){node('pin').setAttribute('aria-label',thread&&messagesActions.pins.has(thread.id)?'Открепить диалог':'Закрепить диалог');node('pin').disabled=!thread;node('pin').setAttribute('aria-pressed',String(Boolean(thread&&messagesActions.pins.has(thread.id))));}
  if(node('external')){node('external').hidden=!thread||!/^\d+$/.test(thread.id);if(thread&&/^\d+$/.test(thread.id))node('external').href='https://funpay.com/chat/?node='+encodeURIComponent(thread.id);}
- if(node('thread-history')){node('thread-history').disabled=!thread||messagesActions.reading;node('thread-history').textContent=messagesActions.reading?'Загружаем…':'История этого диалога';}
+ if(node('thread-history')){node('thread-history').disabled=!thread||messagesActions.reading;node('thread-history').textContent=messagesActions.reading?'Загружаем…':'Загрузить историю';}
  if(node('thread-history-note')){const page=thread&&messagesActions.pages.get(thread.id);node('thread-history-note').textContent=page?`${thread.messages.length} сообщений загружено · сохранено ${page.total}`:'';}
  if(node('sort'))node('sort').value=messagesActions.sort;
  if(node('poll-toggle')){node('poll-toggle').setAttribute('aria-pressed',String(messagesActions.paused));node('poll-toggle').setAttribute('aria-label',messagesActions.paused?'Включить автообновление':'Приостановить автообновление');}
@@ -56,7 +56,13 @@ function renderMessageActions(){
  if(node('auto'))node('auto').textContent=messagesActions.paused?'Автообновление на паузе':connected?'Автообновление · каждые 30 с, пока раздел открыт':'Автообновление приостановлено';
  const list=node('list');if(list&&typeof list.append==='function'){
   const rows=model.filtered.map((t,i)=>({...t,index:i}));rows.sort((a,b)=>Number(messagesActions.pins.has(b.id))-Number(messagesActions.pins.has(a.id))||(messagesActions.sort==='name'?a.name.localeCompare(b.name,'ru'):messagesActions.sort==='oldest'?b.index-a.index:messagesActions.sort==='waiting'?Number(b.lastSender==='buyer')-Number(a.lastSender==='buyer')||a.index-b.index:a.index-b.index));
-  const buttons=new Map(Array.from(list.querySelectorAll('[data-messages-thread]')).map(b=>[b.dataset.messagesThread,b]));for(const row of rows){const b=buttons.get(row.id);if(b){b.classList.toggle('is-pinned',messagesActions.pins.has(row.id));list.append(b);}}
+  const buttons=new Map(Array.from(list.querySelectorAll('[data-messages-thread]')).map(b=>[b.dataset.messagesThread,b]));
+  for(const [index,row] of rows.entries()){
+   const b=buttons.get(row.id);
+   if(!b)continue;
+   b.classList.toggle('is-pinned',messagesActions.pins.has(row.id));
+   if(list.children[index]!==b)list.insertBefore(b,list.children[index]||null);
+  }
  }
 }
 async function loadMessageCapabilities({force=false}={}){
@@ -84,19 +90,21 @@ async function sendMessagesText({retry=null}={}){
  }catch(e){if(messageActionCurrent(c)){messagesActions.operations.set(operationId,{...messagesActions.operations.get(operationId),status:['INVALID_SESSION','PLAN_REQUIRED','INVALID_INPUT','MESSAGE_STORE_CHANGED','MESSAGE_CONNECTION_REQUIRED','MESSAGE_SEND_DISABLED','RATE_LIMITED'].includes(e.code)?'failed':'waiting_response',code:e.code||'MESSAGE_RESPONSE_LOST',updatedAt:new Date().toISOString()});messagesActions.error=e.message||'Ответ сервера не получен';}}
  finally{if(messageActionCurrent(c)){messagesActions.sending.delete(threadId);messagesActions.metaRevision++;messagesActions.metaLoading=false;await loadMessageCapabilities({force:true});renderMessagesWorkspace();}}
 }
-async function refreshMessagesThread(){
+async function refreshMessagesThread({ selected = false } = {}){
+ if(selected) messagesActions.error='';
  const threadId=messagesPageState.selectedId;if(!threadId||messagesActions.reading||!authState.user||selectedStore()?.status!=='connected_read_only')return;
  const c=messageActionContext();messagesActions.reading=true;
- try{const result=await apiRequest('/api/v1/funpay/threads/'+encodeURIComponent(threadId)+'?storeId='+encodeURIComponent(c.storeId),{authenticated:true,signal:AbortSignal.timeout(110000)});if(!messageActionCurrent(c))return false;mergeMessagesHistory(result.messages,{live:true,observedAt:result.observedAt});messagesActions.error='';return true;}
- catch(e){if(messageActionCurrent(c))messagesActions.error=e.message||'Не удалось обновить диалог';return false;}
+ if(selected)renderMessageActions();
+ try{const result=await apiRequest('/api/v1/funpay/threads/'+encodeURIComponent(threadId)+'?storeId='+encodeURIComponent(c.storeId),{authenticated:true,signal:AbortSignal.timeout(110000)});if(!messageActionCurrent(c))return false;mergeMessagesHistory(result.messages,{live:true,observedAt:result.observedAt});if(messagesPageState.selectedId===threadId)messagesActions.error='';return true;}
+ catch(e){if(messageActionCurrent(c)&&messagesPageState.selectedId===threadId)messagesActions.error=e.message||'Не удалось обновить диалог';return false;}
  finally{if(messageActionCurrent(c)){messagesActions.reading=false;renderMessagesWorkspace();if(messagesPageState.selectedId!==threadId)setTimeout(()=>{if(messageActionCurrent(c))refreshMessagesThread();},0);}}
 }
 async function loadEarlierMessagesThread(){
  const threadId=messagesPageState.selectedId;if(!threadId||messagesActions.reading||!authState.user)return;
  const c=messageActionContext(),cursor=messagesActions.pages.get(threadId)?.nextCursor;messagesActions.reading=true;
  try{const page=await apiRequest('/api/v1/funpay/messages?threadId='+encodeURIComponent(threadId)+'&limit=100'+(cursor?'&before='+encodeURIComponent(cursor):''),{authenticated:true});if(!messageActionCurrent(c))return;mergeMessagesHistory(page.messages,{observedAt:page.observedAt});messagesActions.pages.set(threadId,page.messageArchive);}
- catch(e){if(messageActionCurrent(c))messagesActions.error=e.message||'Не удалось загрузить историю';}
- finally{if(messageActionCurrent(c)){messagesActions.reading=false;renderMessagesWorkspace();}}
+ catch(e){if(messageActionCurrent(c)&&messagesPageState.selectedId===threadId)messagesActions.error=e.message||'Не удалось загрузить историю';}
+ finally{if(messageActionCurrent(c)){messagesActions.reading=false;renderMessagesWorkspace();if(messagesPageState.selectedId!==threadId)refreshMessagesThread();}}
 }
 async function checkMessagesOperation(id,{acknowledge=false}={}){
  const row=messagesActions.operations.get(id);if(!row||messagesActions.sending.has(row.threadId))return;
@@ -136,7 +144,6 @@ async function checkMessagesOperation(id,{acknowledge=false}={}){
   if(b.hasAttribute('data-message-check'))checkMessagesOperation(b.dataset.messageCheck);
   if(b.hasAttribute('data-message-ack'))checkMessagesOperation(b.dataset.messageAck,{acknowledge:true});
   if(b.hasAttribute('data-messages-quick')){const thread=buildMessagesWorkspace(messagesContent()).threads.find(t=>t.id===messagesPageState.selectedId);if(!thread)return;const phrases={hello:`Здравствуйте, ${thread.name}! Чем могу помочь?`,checking:'Здравствуйте! Проверяю ваш заказ. Напишу, как только будут новости.',thanks:'Спасибо за покупку! Если появятся вопросы, напишите — помогу.'},text=phrases[b.dataset.messagesQuick];if(text){const previous=messagesDraft(thread.id);setMessagesDraft(thread.id,previous?previous+'\n'+text:text);renderMessageActions();root.querySelector('[data-messages-text]')?.focus();}}
-  if(b.hasAttribute('data-messages-thread')){messagesActions.error='';renderMessageActions();refreshMessagesThread();}
  });
  document.addEventListener('scroll',event=>{if(!event.target.matches?.('[data-messages-body]'))return;const body=event.target,b=document.querySelector('[data-messages-latest]');if(b)b.hidden=body.scrollHeight-body.scrollTop-body.clientHeight<100;},true);
  document.addEventListener('keydown',event=>{
