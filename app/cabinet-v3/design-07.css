@@ -1822,10 +1822,15 @@ body.zs2.zs-production.zs-reference .workspace .view.messages-page.e9-messages {
     border:0; border-radius:50%; font-size:12px; font-weight:630; width:38px; height:38px;
     background:color-mix(in srgb,currentColor 13%,var(--e-rail));
     color:var(--e-warning);
-    &.messages-page-avatar--green { color:var(--e-positive); }
-    &.messages-page-avatar--blue { color:#aacbff; }
-    &.messages-page-avatar--violet { color:#cab5ff; }
-    &.messages-page-avatar--red { color:#f8adb1; }
+    /* Same two crops as the sidebar. Initials remain underneath if the asset fails. */
+    &[data-portrait] {
+      position:relative; overflow:hidden; flex:none;
+      &::after {
+        content:''; position:absolute; inset:0;
+        background:url('assets/sidebar-pixels.png') 21.43% 49.1% / 354.8% 177.4% no-repeat;
+      }
+      &[data-portrait=violet]::after { background-position-x:73.55%; }
+    }
   }
   & .messages-page-sidebar-footer {
     border-top:1px solid var(--e-divider); color:var(--e-secondary);
@@ -1980,12 +1985,14 @@ body.zs2.zs-production.zs-reference .workspace .view.messages-page.e9-messages {
     & .e9-replies .e9-trigger { height:44px; }
   }
   @container chat (max-width:400px) {
-    & .messages-page-chat-header > [data-messages-avatar] { display:none; }
+    & .messages-page-chat-header > [data-messages-avatar] { margin-inline-end:5px; }
+    & .messages-page-chat-header .messages-page-avatar { width:32px; height:32px; }
     & .messages-page-chat-header { gap:2px; padding-inline:4px; }
     & .messages-page-chat-identity h2 { font-size:15px; }
     & .messages-page-history button { max-width:46%; }
   }
   @container chat (max-width:330px) {
+    & .messages-page-chat-header > [data-messages-avatar] { display:none; }
     & .messages-page-chat-header .messages-page-chat-identity p { font-size:11px; }
     & .messages-page-chat-header .messages-page-chat-identity h2 { font-size:14px; }
     & .messages-page-composer .e9-trigger { font-size:12px; }

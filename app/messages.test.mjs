@@ -393,3 +393,19 @@ test('system updates do not inherit a seller prefix or change the last human sen
   app.render([msg('a','Спасибо','buyer'),rows[1]]);
   assert.match(app.node('[data-messages-list]').innerHTML,/data-waiting="true"/);
 });
+
+test('buyer portraits stay with the thread through filtering, refresh and a name change', () => {
+  const app = workspace();
+  const ids = Array.from({length: 16}, (_,i) => String(51721+i));
+  app.render(ids.map(id => msg(id)));
+  const portrait = () => app.node('[data-messages-avatar]').innerHTML.match(/data-portrait="(blue|violet)"/)[1];
+  const initial = portrait();
+  const list = app.node('[data-messages-list]').innerHTML;
+  assert.match(list, /data-portrait="blue"/);
+  assert.match(list, /data-portrait="violet"/);
+  app.event('input','[data-messages-search]',{value:ids[0]});
+  assert.ok(app.node('[data-messages-list]').innerHTML.includes('data-portrait="'+initial+'"'));
+  app.render([msg(ids[0],'Привет','buyer',{buyer:'Новое имя'})]);
+  assert.equal(portrait(),initial);
+  assert.match(app.body.innerHTML, /Новое имя/);
+});

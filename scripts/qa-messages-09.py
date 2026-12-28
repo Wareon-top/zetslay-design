@@ -127,6 +127,17 @@ with q["sync_playwright"]() as pw:
     p.evaluate(
         "()=>{messagesActions.capabilities={sendEnabled:true};renderMessageActions()}"
     )
+    portraits = l("[data-messages-thread] [data-portrait]").evaluate_all(
+        "items=>items.map(e=>e.dataset.portrait)"
+    )
+    assert set(portraits) == {"blue", "violet"}
+    assert (
+        l("[data-messages-avatar] [data-portrait]").get_attribute("data-portrait")
+        == portraits[0]
+    )
+    assert l("[data-messages-thread] [data-portrait]").first.evaluate(
+        "e=>getComputedStyle(e,'::after').backgroundImage.includes('sidebar-pixels.png')"
+    )
     check(1440, 900, "wide")
     audit()
     for w in [
@@ -184,6 +195,10 @@ with q["sync_playwright"]() as pw:
     check(390, 844, "more")
     click("[data-messages-info]")
     assert l("[data-messages-dialog]").is_visible()
+    assert (
+        l("[data-messages-info-body] [data-portrait]").get_attribute("data-portrait")
+        == portraits[0]
+    )
     check(390, 844, "info")
     p.keyboard.press("Escape")
     click("[data-messages-find-toggle]")

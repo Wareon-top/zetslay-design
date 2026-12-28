@@ -81,12 +81,21 @@ function buildMessagesWorkspace(content, filters = {}) {
   return { observedAt, loaded: observedAt != null, threads, filtered, counts, totalMessages: threads.reduce((total, thread) => total + thread.messages.length, 0), query, actor };
 }
 
-function messagesAvatar(name, small = false) {
+// Mix the thread ID so neighbouring IDs also get different-looking portraits.
+// No per-customer storage or randomness during rendering.
+function messagesPortrait(id) {
+  let hash = 2166136261;
+  for (const char of id) hash = Math.imul(hash ^ char.codePointAt(0), 16777619);
+  hash = Math.imul(hash ^ (hash >>> 16), 0x85ebca6b);
+  return hash < 0 ? 'violet' : 'blue';
+}
+
+function messagesAvatar({ name, id }, small = false) {
   const tones = ['amber', 'blue', 'violet', 'green', 'red'];
   let hash = 0;
   for (const character of name) hash = (hash + character.codePointAt(0)) % tones.length;
   const initials = Array.from(name).slice(0, 2).join('').toLocaleUpperCase('ru-RU');
-  return `<span class="messages-page-avatar messages-page-avatar--${tones[hash]}${small ? ' messages-page-avatar--small' : ''}" aria-hidden="true">${messagesEscape(initials)}</span>`;
+  return `<span data-portrait="${messagesPortrait(id || name)}" class="messages-page-avatar messages-page-avatar--${tones[hash]}${small ? ' messages-page-avatar--small' : ''}" aria-hidden="true">${messagesEscape(initials)}</span>`;
 }
 
 function highlightMessageText(text, query, startIndex = 0, activeIndex = -1) {
@@ -103,6 +112,7 @@ function highlightMessageText(text, query, startIndex = 0, activeIndex = -1) {
 
 function messagesTranscript(thread, query = '', activeIndex = -1) {
   let count = 0, previousDay = null;
+  const buyerAvatar = messagesAvatar(thread, true);
   const html = thread.messages.map(message => {
     const day = message.date == null ? null : new Date(message.date).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' });
     const divider = day && day !== previousDay ? `<div class="messages-page-day"><span>${messagesEscape(day)}</span></div>` : '';
@@ -110,7 +120,7 @@ function messagesTranscript(thread, query = '', activeIndex = -1) {
     const text = message.text ? highlightMessageText(message.text, query, count, activeIndex) : { html: 'Текст сообщения не передан', count: 0 };
     count += text.count;
     const label = message.sender === 'seller' ? 'Магазин' : message.sender === 'buyer' ? thread.name : message.sender === 'system' ? 'Системное сообщение' : 'Отправитель не указан';
-    const avatar = message.sender === 'seller' ? '<span class="messages-page-avatar messages-page-avatar--seller messages-page-avatar--small" aria-hidden="true">Z</span>' : messagesAvatar(thread.name, true);
+    const avatar = message.sender === 'seller' ? '<span class="messages-page-avatar messages-page-avatar--seller messages-page-avatar--small" aria-hidden="true">Z</span>' : buyerAvatar;
     const timestamp = message.date == null ? message.sourceDateLabel ? `<span class="messages-page-source-date" title="Дата в исходном виде FunPay">${messagesEscape(message.sourceDateLabel)}</span>` : '' : `<time datetime="${new Date(message.date).toISOString()}">${messagesEscape(new Date(message.date).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }))}</time>`;
     return `${divider}<article class="messages-page-message messages-page-message--${message.sender}" data-message-id="${messagesEscape(message.id || '')}">${['buyer', 'seller'].includes(message.sender) ? avatar : ''}<div class="messages-page-bubble"><div class="messages-page-message-meta"><strong>${messagesEscape(label)}</strong>${timestamp}</div><p>${text.html}</p>${message.textTruncated ? '<small>Показаны первые 10 000 символов сообщения.</small>' : ''}</div></article>`;
   }).join('');
@@ -127,7 +137,7 @@ function messagesThreadRow(item, selected) {
       : date.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' });
   const preview = last.sender === 'seller' ? '<b>Вы: </b>' : last.sender === 'system' ? '<b>FunPay: </b>' : '';
   return `<button class="messages-page-thread${selected ? ' is-active' : ''}" type="button" data-messages-thread="${messagesEscape(item.id)}" aria-pressed="${selected}" data-waiting="${waiting}">
-    ${messagesAvatar(item.name)}
+    ${messagesAvatar(item)}
     <span class="messages-page-thread-content">
       <span><strong>${messagesEscape(item.name)}</strong><small title="${date ? date.toLocaleString('ru-RU') : stamp}">${stamp}</small></span>
       <span class="messages-page-preview">${preview}${messagesEscape(item.preview)}</span>
@@ -156,7 +166,7 @@ function renderMessagesInfo(model) {
   const thread = model.threads.find(item => item.id === messagesPageState.detailId);
   if (!thread) { closeMessagesInfo(); return; }
   const body = dialog.querySelector('[data-messages-info-body]');
-  if (body) body.innerHTML = `<div class="messages-page-info-buyer">${messagesAvatar(thread.name)}<div><strong>${messagesEscape(thread.name)}</strong><span>Диалог FunPay</span></div></div><dl><div><dt>ID диалога</dt><dd>${messagesEscape(thread.id)}</dd></div><div><dt>Загружено сообщений</dt><dd>${thread.messages.length}</dd></div><div><dt>От покупателя / магазина</dt><dd>${thread.messages.filter(message => message.sender === 'buyer').length} / ${thread.messages.filter(message => message.sender === 'seller').length}</dd></div><div><dt>Последнее сообщение</dt><dd>${thread.date == null ? messagesEscape(thread.sourceDateLabel || 'Дата не передана FunPay') : messagesEscape(new Date(thread.date).toLocaleString('ru-RU'))}</dd></div><div><dt>Снимок получен</dt><dd>${messagesEscape(new Date(model.observedAt).toLocaleString('ru-RU'))}</dd></div></dl><p>Статусы прочтения и присутствия покупателя не передаются коннектором.</p>`;
+  if (body) body.innerHTML = `<div class="messages-page-info-buyer">${messagesAvatar(thread)}<div><strong>${messagesEscape(thread.name)}</strong><span>Диалог FunPay</span></div></div><dl><div><dt>ID диалога</dt><dd>${messagesEscape(thread.id)}</dd></div><div><dt>Загружено сообщений</dt><dd>${thread.messages.length}</dd></div><div><dt>От покупателя / магазина</dt><dd>${thread.messages.filter(message => message.sender === 'buyer').length} / ${thread.messages.filter(message => message.sender === 'seller').length}</dd></div><div><dt>Последнее сообщение</dt><dd>${thread.date == null ? messagesEscape(thread.sourceDateLabel || 'Дата не передана FunPay') : messagesEscape(new Date(thread.date).toLocaleString('ru-RU'))}</dd></div><div><dt>Снимок получен</dt><dd>${messagesEscape(new Date(model.observedAt).toLocaleString('ru-RU'))}</dd></div></dl><p>Статусы прочтения и присутствия покупателя не передаются коннектором.</p>`;
 }
 
 function renderMessagesWorkspace() {
@@ -215,7 +225,7 @@ function renderMessagesWorkspace() {
   if (list) list.innerHTML = model.filtered.length ? model.filtered.map(item => messagesThreadRow(item, item.id === thread?.id)).join('') : messagesEmpty(!model.loaded ? connected ? 'Переписка ещё не загружена' : 'Подключите магазин' : model.threads.length ? 'Диалогов не найдено' : 'Сообщений пока нет', !model.loaded ? connected ? 'Нажмите «Обновить переписку».' : 'Завершите подключение FunPay в кабинете.' : model.threads.length ? 'Измените запрос или фильтр.' : 'Здесь появятся сообщения покупателей с FunPay.', !model.loaded && !connected ? '<button class="button button--primary" type="button" data-open-connect>Подключить FunPay</button>' : model.threads.length ? '<button type="button" data-messages-reset>Сбросить фильтры</button>' : '');
   setText('name', thread?.name || 'Ваши диалоги');
   setText('meta', thread ? (thread.lastSender === 'buyer' ? 'Ждёт ответа' : thread.lastSender === 'seller' ? 'Отвечено' : 'Диалог FunPay') : 'Выберите диалог из списка');
-  if (node('avatar')) node('avatar').innerHTML = thread ? messagesAvatar(thread.name) : `<span class="messages-page-avatar">${messagesIcon('chat')}</span>`;
+  if (node('avatar')) node('avatar').innerHTML = thread ? messagesAvatar(thread) : `<span class="messages-page-avatar">${messagesIcon('chat')}</span>`;
   ['find-toggle', 'info'].forEach(name => { if (node(name)) node(name).disabled = !thread; });
   if (node('find-toggle')) { node('find-toggle').setAttribute('aria-expanded', String(Boolean(thread && messagesPageState.findOpen))); }
   if (node('findbar')) node('findbar').hidden = !thread || !messagesPageState.findOpen;
