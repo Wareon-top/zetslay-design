@@ -8,7 +8,6 @@ function reviewSettingsMarkup(plugin) {
   if(reviewUi.generation!==sessionGeneration){reviewUi.generation=sessionGeneration;reviewUi.error='';reviewUi.report=null;reviewUi.busy=false;}
   const c={...REVIEW_UI_DEFAULTS,...plugin.config};
   const report=reviewUi.report;
-  const time=value=>{const date=new Date(value);return value && Number.isFinite(date.getTime())?date.toLocaleString('ru-RU'):'—';};
   return `<section class="plugin-page-panel reminder-panel review-panel" data-review-panel aria-labelledby="review-settings-title"><div class="plugin-page-section-heading"><span class="plugin-page-section-icon">${icon('clock')}</span><div><span class="plugin-page-eyebrow">Review Reminder</span><h2 id="review-settings-title">Настройки напоминаний</h2></div></div>
     <p class="reminder-note">Выбранное событие обнаруживается при опросе FunPay. Старые заказы при включении пропускаются. Перед каждым сообщением проверяется отзыв и статус заказа; отзыв или возврат отменяет оставшиеся напоминания. Если оба триггера включены, срабатывает первый обнаруженный — максимум два сообщения на заказ.</p>
     ${plugin.installed?`<form data-review-reminder-settings><fieldset class="review-triggers"><legend>Когда запускать таймер</legend><label class="reminder-consent"><input type="checkbox" name="triggerPaid" ${c.triggerPaid?'checked':''}>После оплаты</label><label class="reminder-consent"><input type="checkbox" name="triggerClosed" ${c.triggerClosed?'checked':''}>После подтверждения заказа</label></fieldset><label>Режим<select name="mode"><option value="approval_required" ${c.mode==='approval_required'?'selected':''}>Очередь без отправки</option><option value="automatic" ${c.mode==='automatic'?'selected':''}>Автоматическая отправка на FunPay</option></select></label>
@@ -19,10 +18,16 @@ function reviewSettingsMarkup(plugin) {
       <button class="button button--primary" type="submit" ${reviewUi.busy?'disabled':''}>${reviewUi.busy?'Сохраняем…':'Сохранить настройки'}</button></form>`:'<p class="reminder-note">Установите плагин, чтобы выбрать режим и настроить тексты.</p>'}
     <p class="reminder-error" data-review-error role="alert" ${reviewUi.error?'':'hidden'}>${escapeHtml(reviewUi.error)}</p>
     <div class="reminder-journal-heading"><h3>Расписание и результаты</h3><button type="button" class="button button--ghost" data-review-refresh ${reviewUi.busy?'disabled':''}>Обновить статус</button></div>
-    <div data-review-report>${report?`<p class="reminder-note">Фоновый опрос: ${report.workerEnabled?'включён':'выключен на сервере'} · отправка: ${report.deliveryEnabled?'разрешена на сервере':'выключена на сервере'}. ${report.busy?'Сейчас выполняется проверка.':report.baselineReady?'Исходная очередь заказов сохранена.':'Ожидается первый опрос для пропуска старых заказов.'}</p>
-      <div class="reminder-task-list">${(report.tasks||[]).map(task=>`<article><strong>#${escapeHtml(task.orderId)}</strong><span>${task.trigger==='paid'?'Оплата':'Подтверждение'} · этап ${task.stage===2?'2':'1'}</span><span>${escapeHtml(REVIEW_STATUS[task.status]||'Статус неизвестен')}</span><time>${escapeHtml(time(task.dueAt))}</time>${task.code?`<small>${escapeHtml(REVIEW_REASON[task.code]||'Проверка остановлена')}</small>`:''}</article>`).join('')||'<p class="reminder-note">Запланированных напоминаний пока нет.</p>'}</div>`:'<p class="reminder-note">Нажмите «Обновить статус», чтобы проверить исполнитель и таймеры. Настройки также доступны через /reminder в вашем рабочем Telegram-боте.</p>'}</div>
+    <div data-review-report tabindex="-1" aria-live="polite">${reviewReportMarkup(report)}</div>
     <p class="reminder-note">Если после отправки ответ FunPay потерян, результат отмечается как неизвестный. Автоматического повтора нет, второе напоминание не запускается. Проверьте чат покупателя вручную.</p>
   </section>`;
+}
+
+function reviewReportMarkup(report) {
+  const time=value=>{const date=new Date(value);return value && Number.isFinite(date.getTime())?date.toLocaleString('ru-RU'):'—';};
+  return report?`<p class="reminder-note">Фоновый опрос: ${report.workerEnabled?'включён':'выключен на сервере'} · отправка: ${report.deliveryEnabled?'разрешена на сервере':'выключена на сервере'}. ${report.busy?'Сейчас выполняется проверка.':report.baselineReady?'Исходная очередь заказов сохранена.':'Ожидается первый опрос для пропуска старых заказов.'}</p>
+      ${reminderHistoryControls(report)}
+      <div class="reminder-task-list">${(report.tasks||[]).map(task=>`<article><strong>#${escapeHtml(task.orderId)}</strong><span>${task.trigger==='paid'?'Оплата':'Подтверждение'} · этап ${task.stage===2?'2':'1'}</span><span>${escapeHtml(REVIEW_STATUS[task.status]||'Статус неизвестен')}</span><time>${escapeHtml(time(task.dueAt))}</time>${task.code?`<small>${escapeHtml(REVIEW_REASON[task.code]||'Проверка остановлена')}</small>`:''}</article>`).join('')||`<p class="reminder-note">${report.busy?'Проверка ещё идёт. Обновите статус позже.':report.history?.attention?'Нет отправок с неизвестным результатом.':'Запланированных напоминаний пока нет.'}</p>`}</div>`:'<p class="reminder-note">Нажмите «Обновить статус», чтобы проверить исполнитель и таймеры. Настройки также доступны через /reminder в вашем рабочем Telegram-боте.</p>';
 }
 
 function reviewFormConfig(form) {
@@ -35,7 +40,7 @@ function reviewFormConfig(form) {
   for(const key of ['firstText','secondText'])if(!config[key]||config[key].length>800)throw Error('Текст: от 1 до 800 символов.');
   return config;
 }
-async function reviewUiAction(form=null) {
+async function reviewUiAction(form=null,page=1,filter="all") {
   if(reviewUi.busy||!authState.token)return;
   const token=authState.token,generation=sessionGeneration;
   const current=()=>token===authState.token&&generation===sessionGeneration;
@@ -48,10 +53,19 @@ async function reviewUiAction(form=null) {
   try {
     if(config){await apiRequest('/api/v1/plugins/zetslay.review-reminder/config',{method:'POST',authenticated:true,body:{config}});if(!current())return;
       const plugin=state.plugins.find(item=>item.id==='zetslay.review-reminder');if(plugin)plugin.config=config;showToast('Настройки напоминаний сохранены','success');}
-    const report=await apiRequest('/api/v1/plugins/review-reminder/status',{authenticated:true});if(!current())return;reviewUi.report=report;
+    const query=page===1 && filter==='all'?'':`?page=${page}&filter=${filter==='uncertain'?'uncertain':'all'}`;
+    const report=await apiRequest('/api/v1/plugins/review-reminder/status'+query,{authenticated:true});if(!current())return;reviewUi.report=report;
   }catch(error){if(current()){reviewUi.error=humanError(error);showToast(reviewUi.error,'error');}}
   finally{if(current()){reviewUi.busy=false;controls.forEach(control=>control.disabled=false);
-    if(config&&!reviewUi.error)renderPluginPage();else{const error=document.querySelector('[data-review-error]');if(error){error.textContent=reviewUi.error;error.hidden=!reviewUi.error;}if(!form)renderPluginPage();}}}
+    if(config&&!reviewUi.error)renderPluginPage();else{const error=document.querySelector('[data-review-error]');if(error){error.textContent=reviewUi.error;error.hidden=!reviewUi.error;}if(!form&&!reviewUi.error){
+      const target=document.querySelector('[data-review-report]');
+      if(target){
+        target.innerHTML=reviewReportMarkup(reviewUi.report);
+        target.focus({preventScroll:true});
+      }
+    }}}}
 }
 document.addEventListener('submit',event=>{if(event.target.matches?.('[data-review-reminder-settings]')){event.preventDefault();reviewUiAction(event.target);}});
 document.addEventListener('click',event=>{if(event.target.closest?.('[data-review-refresh]'))reviewUiAction();});
+
+bindReminderHistory('review',reviewUiAction);
