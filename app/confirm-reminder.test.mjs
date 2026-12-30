@@ -3,13 +3,13 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 const code=readFileSync(new URL('./confirm-reminder.js',import.meta.url),'utf8');
-function harness(){const listeners={},error={textContent:'',hidden:true},calls=[],toasts=[];const context=vm.createContext({
+function harness(){const listeners={},error={focus(){},textContent:'',hidden:true},calls=[],toasts=[];const context=vm.createContext({
   sessionGeneration:1,authState:{token:'session'},state:{plugins:[{id:'zetslay.confirm-reminder',config:{}}]},
   document:{addEventListener:(name,callback)=>listeners[name]=callback,querySelector:()=>error},
   escapeHtml:text=>String(text??'').replace(/[<>&"']/g,value=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'}[value])),
   icon:()=>'',showToast:(...args)=>toasts.push(args),humanError:error=>error.message,renderPluginPage:()=>{},
   apiRequest:async(path,options)=>{calls.push({path,options});return {workerEnabled:true,deliveryEnabled:true,tasks:[]};}
-});vm.runInContext(code,context);return {context,error,calls,toasts,listeners,run:source=>vm.runInContext(source,context)};}
+});vm.runInContext(readFileSync(new URL('./reminder-history.js',import.meta.url),'utf8'),context);vm.runInContext(code,context);return {context,error,calls,toasts,listeners,run:source=>vm.runInContext(source,context)};}
 function form(overrides={}){const values={mode:'approval_required',firstDelayMinutes:'15',firstText:'Hello $username',secondDelayMinutes:'60',secondText:'Again #$order_id',...overrides};return {elements:{...Object.fromEntries(Object.entries(values).map(([key,value])=>[key,{value,disabled:false}])),allowAutomatic:{checked:overrides.allowAutomatic===true},secondEnabled:{checked:overrides.secondEnabled===true}},querySelectorAll:()=>[]};}
 test('page uses existing dark tokens, shows two stages, explicit consent and escaped source values',()=>{
   const app=harness();app.context.plugin={installed:true,config:{firstText:'<script>alert(1)</script>'}};const html=app.run('reminderSettingsMarkup(plugin)');assert.match(html,/firstDelayMinutes/);assert.match(html,/secondDelayMinutes/);assert.match(html,/Разрешаю этому плагину/);assert.match(html,/&lt;script&gt;/);assert.doesNotMatch(html,/<script>/);

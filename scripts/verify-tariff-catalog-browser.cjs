@@ -4,7 +4,7 @@ const site=path.resolve(__dirname,'..'),out=process.env.ZETSLAY_BROWSER_OUTPUT||
 // Independently pin every entitlement, including Auto GIFT and AutoSMM.
 const groups = [
   ["confirm-reminder","review-reminder","priority-orders","auto-gift"],
-  ["lot-cloner","mass-price-editor","sales-pause","auto-review-bonus"],
+  ["lot-cloner","mass-price-editor","sales-pause","auto-review-bonus","gemini-links"],
   ["robux-relay","ai-reviews","ticket-pilot","auto-smm"],
   ["steam-rent","kosell-rent","roblox-lzt-market","stars-relay","tiktok-lzt-market"]
 ];
@@ -18,7 +18,7 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
   const matrix=await page.locator('[data-pricing-plugin]').evaluateAll(rows=>rows.map(row=>[
     row.dataset.pricingPlugin, [...row.querySelectorAll('[data-plan-id]')].map(cell=>[cell.dataset.planId,cell.dataset.included])
   ]));
-  assert.equal(matrix.length,17);
+  assert.equal(matrix.length,18);
   for (const [rank,plugins] of groups.entries()) for(const id of plugins) {
     const row=matrix.find(([key])=>key==='zetslay.'+id);
     assert.ok(row,id);
