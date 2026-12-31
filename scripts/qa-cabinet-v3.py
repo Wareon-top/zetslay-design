@@ -260,11 +260,14 @@ with sync_playwright() as p:
     # Plugin facts come from catalogue data only (rarity, installed, price) and fit their cells.
     facts=direct.evaluate("[...document.querySelectorAll('.zsf-pp-facts > div > span')].map(s=>s.textContent)")
     check('plugin facts use real catalogue fields',facts==['редкость','в кабинете','в каталоге'])
-    # Knowledge base: the video link moved into the cover is still the host link, and the empty banner is hidden.
+    # Knowledge base: the cover launches the local player and the empty banner stays hidden.
     direct.goto(f'http://127.0.0.1:{server.server_port}/app/#guide',wait_until='networkidle');direct.wait_for_timeout(900)
     moved=direct.locator('.zs-cover .video-guide-banner__action')
-    check('guide video link sits in the cover',moved.count()==1 and (moved.get_attribute('href') or '').startswith('https://youtu.be/'))
+    check('guide video button sits in the cover',moved.count()==1 and moved.get_attribute('data-kb-film') is not None)
     check('guide banner without its link is hidden',direct.evaluate("[...document.querySelectorAll('[data-view=guide] > .video-guide-banner')].every(b=>getComputedStyle(b).display==='none')"))
+    moved.click()
+    full=direct.locator('#kb-player-full video')
+    check('guide opens the complete local film',full.is_visible() and (full.get_attribute('src') or '').startswith('assets/guide/fp-full.mp4'))
     direct.close()
     # Drawer menu below 1200px (981-1199 used to slide in invisible, without a close button, and the closed scrim covered the page).
     for width in (1024,390):

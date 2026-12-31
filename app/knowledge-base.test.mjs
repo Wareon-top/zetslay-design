@@ -148,8 +148,8 @@ test('Telegram article offers creation and linking separately before any audio o
  assert.match(html,/data-kb-lesson="1".*?aria-controls="kb-player-1"/);
  assert.doesNotMatch(html,/<video|<audio|\.mp4|\.vtt/);
  const video=app.run("kbMedia(['fp-link.mp4','Привязка Telegram','fp-link.vtt'])");
- assert.match(video,/fp-link\.mp4\?v=2/);
- assert.match(video,/fp-link\.vtt\?v=2/);
+ assert.match(video,/fp-link\.mp4\?v=5/);
+ assert.match(video,/fp-link\.vtt\?v=5/);
  assert.doesNotMatch(video,/autoplay|track default/);
 });
 test('each FunPay lesson loads on demand and has a complete local Russian caption track',()=>{
@@ -184,7 +184,7 @@ test('device links, static screenshots and captioned videos are bounded to the g
  app.run("kbOpen('golden-key-android')");
  const html=app.node('[data-kb-reader]').innerHTML;
  assert.match(html,/data-kb-open="golden-key-android" aria-current="page"/);
- assert.match(html,/https:\/\/youtu.be\/EHlRSF1kd84/);
+ assert.match(html,/data-kb-film/);
  for(const [key,[file]] of Object.entries(app.run('kbFigures'))){
   const [id,index]=key.split(':');
   app.run("kbOpen('"+id+"')");
@@ -208,4 +208,29 @@ test('support queries and filtered exports work without session data',()=>{
  const docs=app.run("kbText(kbSearch('','dev'))");
  assert.match(docs,/telegram.notify/);
  assert.doesNotMatch(docs,/PRIVATE|kb=golden-key/);
+});
+
+test('full video follows all six chapters with continuous captions and lazy loading',()=>{
+ const app=harness();
+ app.run("kbOpen('connect')");
+ const reader=app.node('[data-kb-reader]').innerHTML;
+ assert.match(reader,/data-kb-lesson="full"/);
+ assert.match(reader,/2:23/);
+ assert.doesNotMatch(reader,/<video|\.mp4|\.vtt/);
+ const file=new URL('assets/guide/fp-full.mp4',import.meta.url);
+ const mp4=readFileSync(file);
+ assert.ok(mp4.indexOf('moov')>0&&mp4.indexOf('moov')<mp4.indexOf('mdat'));
+ const track=readFileSync(new URL('fp-full.vtt',file),'utf8');
+ const times=[...track.matchAll(/00:(\d\d):(\d\d\.\d{3}) --> 00:(\d\d):(\d\d\.\d{3})/g)];
+ let t=0;
+ const starts=[];
+ for(const [,m,s,n,e] of times){
+  assert.equal(60*m+Number(s),t);
+  starts.push(t);
+  assert.ok(60*n+Number(e)>t);
+  t=60*n+Number(e);
+ }
+ assert.equal(t,143);
+ for(const [sec] of app.run('kbChapters'))assert.ok(starts.includes(sec));
+ assert.equal(app.run('kbClips.reduce((t,c)=>t+c[2],0)'),t);
 });

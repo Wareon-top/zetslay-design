@@ -241,3 +241,9 @@
  .kd .kw footer{gap:6px}
  .kd .kw footer [data-walk-step]{font-size:13px;gap:3px}
 }
+
+.kd .kw-chapters{display:flex;flex-wrap:wrap;gap:6px 16px;margin:12px 0}
+.kd .kw-chapters button{color:var(--kd-accent);font-size:14px;min-height:36px;text-align:left}
+.kd .kw-chapters button:hover{text-decoration:underline}
+.kd .kw>.kw-lesson .kd-clip video{margin-inline:auto}
+.kd .kw>.kw-lesson :is(figcaption,.kw-chapters){max-width:min(100%,86vh);margin-inline:auto}

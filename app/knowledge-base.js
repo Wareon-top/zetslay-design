@@ -67,7 +67,7 @@ const kbCore = [
   kbSection('Деньги списаны, баланс прежний','Укажите в обращении сумму, время с часовым поясом, способ оплаты и номер счёта, если он отображается. Полный номер карты, коды и банковские пароли не нужны.')),
  kbGuide('subscription','billing','Подписка, лицензия и пробный период','Что оплачивается отдельно и почему установленный плагин может быть недоступен.','billing','тариф план подписка продлить бесплатно стоимость лицензия','topup plugin-start proxy',
   kbSection('Сначала проверьте доступ','Откройте «Подписка и баланс». Проверьте текущий тариф и срок. Если доступен пробный период, условия появятся в кабинете.'),
-  kbSection('Что входит в стоимость','В карточке плагина проверьте требования к тарифу. Бесплатная установка может требовать активного плана. Отдельная лицензия сама по себе не продлевает подписку.'),
+  kbSection('Что входит в стоимость','В карточке плагина проверьте требования к тарифу. Бессрочная покупка сохраняет лицензию на плагин после окончания подписки. Для работы плагина нужен активный тариф или пробный период.'),
   kbSection('После оплаты','Сверьте новый срок и доступность нужной функции. Прокси и расходы у внешнего поставщика проверяйте отдельно.')),
  kbGuide('sync','diagnostics','Данные устарели, идёт повтор','Проверить последнее чтение FunPay и найти причину задержки.','connection','не синхронизируется синхронизация последнее чтение не обновляется заказы чат прокси proxy_expired proxy_auth_rejected','connection-errors proxy support',
   kbSection('Что означает время','Это возраст последнего успешного чтения. Старое сообщение в Telegram само по себе не показывает, идёт ли попытка сейчас.'),
@@ -252,7 +252,7 @@ function kbGuideNav(id){
  const keyGuide=Object.keys(kbPlatforms).find(key=>kbPlatforms[key].key===id);
  const resume=keyGuide?`<button class="kd-resume" type="button" data-kb-open="connect" data-kb-device="${keyGuide}" data-kb-step="3">К шагу 3 из 5 · Ключ ${kbIcon('chevron')}</button>${kbLesson(2)}`:'';
  const lessons=id==='telegram'?`<div class="kw-pair">${kbLesson(0,'Создать бота')}${kbLesson(1,'Привязать Telegram')}</div>`:'';
- return `${tabs}${resume}${lessons}<a class="kb-text-link kd-film" href="https://youtu.be/EHlRSF1kd84" target="_blank" rel="noopener noreferrer">Подключение FunPay · YouTube ${kbIcon('external')}</a>`;
+ return `${tabs}${resume}${lessons}<button class="kb-text-link kd-film" type="button" data-kb-film>Подключение FunPay · Видео 2:23</button>`;
 }
 // Static teaching material only. No account data, remote embeds or autoplay.
 const kbFigures = {
@@ -270,7 +270,7 @@ function kbMedia(media){
  const title=kbEscape(label),src='assets/guide/'+file;
  if(file.endsWith('.mp4')){
   if(!/^[a-z0-9-]+\.vtt$/.test(captions))return '';
-  return `<figure class="kd-clip"><video controls playsinline preload="none" aria-label="${title}" src="${src}?v=2"><track kind="captions" srclang="ru" label="Русский" src="assets/guide/${captions}?v=2"></video><figcaption>${title}</figcaption></figure>`;
+  return `<figure class="kd-clip"><video controls playsinline preload="none" aria-label="${title}" src="${src}?v=5"><track kind="captions" srclang="ru" label="Русский" src="assets/guide/${captions}?v=5"></video><figcaption>${title}</figcaption></figure>`;
  }
  return `<details class="kd-example"><summary>${kbIcon('eye')}${title}</summary><a href="${src}" target="_blank" rel="noopener noreferrer"><img loading="lazy" decoding="async" alt="${title}" src="${src}">Открыть в полном размере ${kbIcon('external')}</a></details>`;
 }
@@ -293,21 +293,25 @@ function kbClearRoute(url){
  for(const key of ['kb','kbStep','kbDevice'])url.searchParams.delete(key);
 }
 const kbClips=[
- ['bot','Создание бота',25],['link','Привязка Telegram',41],['key','Ключ магазина',13],
+ ['bot','Создание бота',25],['link','Привязка Telegram',41],['key','Ключ магазина',40],
  ['proxy','Выбор прокси',19],['verify','Проверка подключения',18]
 ];
+const kbFullClip=['full','Подключение FunPay',143];
+const kbChapters=[[0,'Создание бота'],[25,'Привязка Telegram'],[66,'Cookie-Editor'],[72,'Проверка магазина'],[106,'Прокси'],[125,'Проверка подключения']];
+const kbTime=seconds=>Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
+const kbClip=step=>step==='full'?kbFullClip:kbClips[step];
 function kbLesson(step,caption='Смотреть видео'){
- const [,label,seconds]=kbClips[step];
+ const [,label,seconds]=kbClip(step);
  return `<div class="kw-lesson">
   <button type="button" data-kb-lesson="${step}" aria-expanded="false" aria-controls="kb-player-${step}">
    <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" stroke="none" d="M6 3.8v16.4L20 12z"/></svg>
-   <span data-lesson-caption="${caption}">${caption}</span><time datetime="PT${seconds}S">0:${seconds}</time>
+   <span data-lesson-caption="${caption}">${caption}</span><time datetime="PT${seconds}S">${kbTime(seconds)}</time>
   </button>
   <div id="kb-player-${step}" hidden aria-label="${label}"></div>
  </div>`;
 }
 function kbPlayLesson(button){
- const [slug,label]=kbClips[button.dataset.kbLesson];
+ const [slug,label]=kbClip(button.dataset.kbLesson);
  const panel=button.nextElementSibling;
  const open=panel.hidden;
  panel.hidden=!open;
@@ -319,9 +323,25 @@ function kbPlayLesson(button){
   if(other!==button)kbPlayLesson(other);
  });
  if(!panel.firstElementChild){
-  panel.innerHTML=kbMedia(['fp-'+slug+'.mp4',label+(button.dataset.kbLesson<2?' · Telegram Web показан на учебном примере.':' · Учебный пример.'),'fp-'+slug+'.vtt']);
+  panel.innerHTML=kbMedia(['fp-'+slug+'.mp4',label+(slug==='full'?' · Учебный пример. Главы можно выбирать под видео.':button.dataset.kbLesson<2?' · Telegram Web показан на учебном примере.':' · Учебный пример.'),'fp-'+slug+'.vtt']);
  }
  const player=panel.querySelector('video');
+ if(slug==='full'&&!panel.querySelector('.kw-chapters')){
+  const chapters=document.createElement('div');
+  chapters.className='kw-chapters';
+  for(const [second,title] of kbChapters){
+   const jump=document.createElement('button');
+   jump.type='button';
+   jump.textContent=kbTime(second)+' · '+title;
+   jump.addEventListener('click',()=>{
+    player.currentTime=second;
+    player.scrollIntoView({block:'nearest'});
+    player.play().catch(()=>player.focus());
+   });
+   chapters.append(jump);
+  }
+  panel.append(chapters);
+ }
  player.play().catch(error=>{
   if(error.name==='AbortError'||panel.hidden||!player.isConnected)return;
   panel.querySelector('figcaption').textContent=error.name==='NotAllowedError'?'Нажмите ▶ на видео для запуска.':'Видео недоступно. Ниже есть инструкция со снимками экрана.';
@@ -342,12 +362,13 @@ function kbWalkMarkup(a){
   <div class="kw-head"><h2 tabindex="-1" data-kb-article-title>Подключение FunPay</h2>
    <div class="kd-devices" role="group" aria-label="Ваше устройство">${Object.entries(kbPlatforms).map(([k,v])=>`<button type="button" data-walk-device="${k}" aria-pressed="${k===device}">${v.label}</button>`).join('')}</div>
   </div>
+  ${kbLesson('full','Все шаги в одном видео')}
   <nav aria-label="Шаги инструкции">${labels.map((label,i)=>`<button type="button" data-walk-step="${i+1}" aria-current="${step===i?'step':'false'}"><span>${i+1}</span>${label}</button>`).join('')}</nav>
   <article>
    <div class="kw-copy">
     <h3 tabindex="-1"><span class="kd-sr">Шаг ${step+1} из 5. </span>${s.title}</h3>
     <p>${s.body[0]}</p>
-    ${kbLesson(step)}
+    ${kbLesson(step,"Видео этого шага")}
     <button class="kw-jump" type="button" data-walk-jump="figure"><img alt="" src="assets/guide/${screen}-${s.shots[0][0]}.png">${gallery?'Посмотреть оба экрана':'Посмотреть пример'} ${kbIcon('chevron')}</button>
     <ol${step===3?' class="kw-options"':''}>${s.steps.map(t=>`<li>${kbEscape(t)}</li>`).join('')}</ol>
     <p class="kw-note">${s.notice}</p>
@@ -633,6 +654,14 @@ function kbInit(){
  });
  root.addEventListener('click',event=>{
   const find=s=>event.target.closest(s);
+  if(find('[data-kb-film]')){
+   if(kbOpen('connect')){
+    const button=root.querySelector('[data-kb-lesson="full"]');
+    button.focus({preventScroll:true});
+    kbPlayLesson(button);
+   }
+   return;
+  }
   const lesson=find('[data-kb-lesson]');
   if(lesson){kbPlayLesson(lesson);return;}
   const jump=find('[data-walk-jump]');
