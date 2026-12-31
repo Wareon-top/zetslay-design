@@ -173,3 +173,55 @@
  .kd .kd-devices button{font-size:13px;padding:8px}
  .kd .kd-start :is(nav,section)>button{min-height:46px}
 }
+
+/* Illustrated FunPay walkthrough */
+.kd .kw{padding:clamp(16px,3cqw,32px);border-radius:18px;background:var(--kd-card)}
+.kd .kw-head,.kd .kw footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+[data-view="guide"] .kd .kw-head h2[data-kb-article-title]{font-size:clamp(22px,3cqw,32px)!important;letter-spacing:-.03em}
+.kd .kw,.kd .kw :is(figure,h3){scroll-margin-top:86px}
+.kd .kw .kw-jump{display:none}
+.kd .kw-copy ol.kw-options{list-style:disc}
+.kd .kw .kd-devices{padding:0}
+.kd .kw .kd-devices [aria-pressed=true]{color:var(--kd-accent);background:#ff90451c}
+.kd .kw nav{display:grid;grid-template-columns:repeat(5,1fr);margin:18px 0 24px}
+.kd .kw nav button{border-bottom:2px solid #ffffff18;min-height:48px;color:var(--kd-muted);font-size:14px}
+.kd .kw nav [aria-current=step]{border-color:var(--kd-accent);color:var(--kd-accent)}
+.kd .kw nav button:hover,.kd .kw .kd-devices button:hover{background:#ffffff09}
+.kd .kw article{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:4cqw;align-items:start}
+.kd .kw-copy{line-height:1.55;font-size:16px}
+.kd .kw h3{margin:0 0 8px;line-height:1.2;font-size:clamp(21px,2.4cqw,26px);letter-spacing:-.024em}
+.kd .kw :is(h2,h3):focus{outline:none}
+.kd .kw-copy p{color:#c6c6d0}
+.kd .kw-copy ol{display:grid;gap:14px;list-style:decimal;padding:0 0 0 22px;margin:20px 0}
+.kd .kw-copy li{padding-left:6px}
+.kd .kw-copy li::marker{font-weight:600;color:var(--kd-accent)}
+.kd .kw-copy .kw-note{padding-left:14px;border-left:2px solid var(--kd-accent);font-size:14px}
+.kd .kw .kw-help,.kd button.kd-resume{display:flex;min-height:44px;color:var(--kd-accent);font-size:14px;margin-top:8px}
+.kd .kw figure{margin:0;padding:14px;border-radius:14px;background:#111114;text-align:center;color:#c2c2cc;font-size:13px}
+.kd .kw figure img{display:block;max-width:100%;height:auto;max-height:440px;margin:10px auto}
+.kd .kw figure span{display:inline-flex;align-items:center;gap:6px}
+.kd .kw figure svg{width:15px;height:15px}
+.kd .kw summary{cursor:pointer;color:var(--kd-accent);border-top:1px solid var(--kd-line);padding:12px 0 4px;margin-top:10px;font-size:14px}
+.kd .kw footer{border-top:1px solid var(--kd-line);margin-top:22px;padding-top:16px}
+.kd .kw footer button{font-size:14px;min-height:44px}
+.kd .kw footer [data-walk-step]:last-child{color:var(--kd-accent)}
+@container(max-width:720px){
+ .kd .kw .kw-jump{display:flex;color:var(--kd-accent);margin:12px 0;min-height:44px;font-size:14px;gap:12px}
+ .kd .kw .kw-jump img{width:42px;height:48px;object-fit:cover;object-position:top;margin:0;border:1px solid #ffffff24;border-radius:6px}
+ .kd .kw figure .kw-jump{margin:8px auto 0}
+ .kd .kw figure img{max-height:none}
+ .kd .kw article{grid-template-columns:minmax(0,1fr)}
+ .kd .kw-copy{font-size:15px}
+ .kd .kw nav button{font-size:12px;flex-direction:column;gap:1px;padding:4px 0}
+ .kd .kw nav{margin:12px 0 18px}
+ .kd .kw .kd-devices{width:100%;flex-wrap:nowrap}
+ .kd .kw .kd-devices button{flex:auto;min-width:0;padding:6px 3px}
+ .kd .kw footer .kd-cta{order:-1;width:100%}
+ .kd .kw figure{padding:10px}
+}
+@container(max-width:390px){
+ .kd .kw{padding:14px 10px}
+ .kd .kw nav button{font-size:11px}
+ .kd .kw footer{gap:6px}
+ .kd .kw footer [data-walk-step]{font-size:13px;gap:3px}
+}

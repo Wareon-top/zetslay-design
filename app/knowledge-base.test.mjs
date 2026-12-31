@@ -97,6 +97,49 @@ test('seller searches from the onboarding audit rank the intended guide first',(
  assert.equal(app.search('андроид','billing').length,0);
  assert.equal(app.search('ошибка 502','plugins').length,0);
 });
+test('FunPay walkthrough has five navigable steps and seven local screens per layout',()=>{
+ for(const [device,hint] of [['pc','Desktop'],['iphone','Safari'],['android','Недавние приложения']]){
+  const app=harness();
+  app.click('[data-kb-open]',{kbOpen:'connect',kbDevice:device});
+  const screens=new Set();
+  for(let i=1;i<=5;i++){
+   if(i>1)app.click('[data-walk-step]',{walkStep:String(i)});
+   const html=app.node('[data-kb-reader]').innerHTML;
+   assert.ok(html.includes('data-walk-step="'+i+'" aria-current="step"'));
+   assert.ok(html.includes('data-open-connect'));
+   if(i===1)assert.ok(html.includes(hint));
+   if(i===3)assert.ok(html.includes('data-kb-open="golden-key'+(device==='pc'?'':'-'+device)+'"'));
+   for(const [,file] of html.matchAll(/<img [^>]*src="(assets\/guide\/[^"]+)"/g)){
+    assert.ok(file.startsWith('assets/guide/'+(device==='pc'?'pc-':'mobile-')));
+    assert.ok(readFileSync(new URL(file,import.meta.url)).length);
+    screens.add(file);
+   }
+  }
+  assert.equal(screens.size,7);
+ }
+});
+test('walkthrough links keep only the selected device and step, with safe fallbacks',async()=>{
+ let link;
+ const app=harness({href:'https://zetslay.pro/app/?kb=connect&kbDevice=iphone&kbStep=4&extra=PRIVATE#guide',clipboard:async v=>{link=v}});
+ app.click('[data-walk-device]',{walkDevice:'android'});
+ await app.run('kbCopy()');
+ assert.equal(link,'https://zetslay.pro/app/?kb=connect&kbDevice=android&kbStep=4#guide');
+ app.click('[data-kb-back]');
+ assert.equal(app.href,'https://zetslay.pro/app/#guide');
+ const bad=harness({href:'https://zetslay.pro/app/?kb=connect&kbDevice=__proto__&kbStep=56#guide'});
+ assert.equal(bad.run('kbState.device'),'pc');
+ assert.equal(bad.run('kbState.step'),0);
+});
+test('key shortcut picks the phone guide while the manual device choice stays available',()=>{
+ for(const [agent,id] of [['iPhone','golden-key-iphone'],['Android','golden-key-android'],['Windows','golden-key']]){
+  const app=harness();
+  app.context.navigator.userAgent=agent;
+  app.click('[data-kb-open]',{kbOpen:'golden-key',kbDeviceKey:''});
+  assert.equal(app.run('kbState.article'),id);
+  app.click('[data-kb-open]',{kbOpen:'golden-key'});
+  assert.equal(app.run('kbState.article'),'golden-key');
+ }
+});
 test('device links, static screenshots and captioned videos are bounded to the guide',()=>{
  const app=harness();
  app.run("kbOpen('golden-key-android')");

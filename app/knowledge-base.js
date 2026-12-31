@@ -179,11 +179,39 @@ const kbCore = [
   kbSection('Неопределённый результат','Смоделируйте таймаут после отправки. До следующей попытки восстановите статус операции и проверьте, что интерфейсы сайта и бота показывают одинаковый результат.'))
 ];
 const KB_KEY_NOTICE = 'Golden Key даёт доступ к аккаунту FunPay. Вставляйте его только в поле Golden Key кабинета ZetSlay — не отправляйте боту или поддержке. После подключения не выходите из FunPay в этом браузере: ключ может перестать работать.';
+// The same five steps drive the illustrated reader, search index and TXT export.
+const kbPlatforms = {
+ pc:{label:'Компьютер',key:'golden-key',start:'Оставьте кабинет открытым в браузере. Рядом откройте Telegram Desktop или Telegram Web.',back:'Вернитесь во вкладку ZetSlay в том же браузере.',tip:'Если открыто несколько окон FunPay, сначала сверьте имя продавца в нужном окне.'},
+ android:{label:'Android',key:'golden-key-android',start:'Откройте кабинет в браузере телефона. Если попали сюда из Telegram, откройте страницу во внешнем браузере.',back:'Проведите снизу вверх и задержите палец или нажмите «Недавние приложения». Выберите браузер с ZetSlay.',tip:'Если клавиатура закрывает кнопку, сверните её и прокрутите форму вниз. Не закрывайте вкладку мастера.'},
+ iphone:{label:'iPhone',key:'golden-key-iphone',start:'Откройте ZetSlay в Safari. Оставьте вкладку кабинета открытой, пока переходите в Telegram.',back:'Проведите вверх от нижнего края и задержитесь в центре. На моделях с кнопкой «Домой» нажмите её дважды. Выберите Safari.',tip:'Если на iPhone не удаётся пройти этот шаг, откройте тот же кабинет ZetSlay на компьютере. Не пересылайте ключ между устройствами.'}
+};
+function kbWalkSteps(device){
+ const os=kbPlatforms[device];
+ return [
+  kbSection('Создайте рабочего бота','Для подключения нужен пробный период или активная подписка. '+os.start,{
+   steps:['В кабинете откройте «Подключить FunPay» и нажмите «Открыть @BotFather».','В Telegram отправьте @BotFather команду /newbot. Задайте название и свободное имя, которое заканчивается на bot. Если свой бот уже есть, пропустите создание.',os.back+' Введите токен своего бота в поле Bot Token и нажмите «Сохранить Bot Token».'],
+   notice:'Дальше появится форма пароля или привязки. Токен не отправляйте в чаты или поддержку.',
+   shots:[['bot','Где сохранить токен бота']]}),
+  kbSection('Привяжите Telegram','Для входа в управление ботом нужен отдельный пароль. Пароль от Telegram или ZetSlay сюда не подходит.',{
+   steps:['Если видите два поля, придумайте пароль, повторите его и нажмите «Сохранить пароль и продолжить».','Нажмите «Проверить бота и получить код». Сверьте имя бота и откройте его по ссылке мастера.','Нажмите «Запустить» или отправьте показанную команду /start с кодом своему боту. В @BotFather эту команду отправлять не нужно.',os.back+' Если шаг не сменился автоматически, нажмите «Проверить привязку».'],
+   notice:'При успешной привязке появится шаг «Ключ». Если код истёк, запросите новый в мастере.',
+   shots:[['password','Создание пароля'],['link','Получение кода привязки']]}),
+  kbSection('Подключите свой магазин','Убедитесь, что на funpay.com открыт нужный аккаунт продавца. '+os.tip,{
+   steps:['В мастере ZetSlay откройте шаг «Ключ». Введите Golden Key своего магазина в одноимённое поле.','Нажмите «Сохранить Golden Key». После сохранения значение больше не отображается. Следующий шаг — «Прокси».'],
+   notice:'Golden Key даёт доступ к магазину. Не публикуйте его, не отправляйте в Telegram и не прикладывайте к обращению.',
+   shots:[['key','Поле Golden Key в кабинете']]}),
+  kbSection('Выберите один вариант прокси','Если адрес уже есть, покупать ещё один не требуется. Прокси ZetSlay оплачивается отдельно от подписки.',{
+   steps:['Свой адрес. Нажмите «У меня есть прокси». Введите данные поставщика в поле «Адрес прокси» в одном из форматов под полем и нажмите «Сохранить прокси».','Покупка. На вкладке «Прокси ZetSlay» нажмите «Купить прокси». Перед оплатой проверьте стоимость, срок и баланс. Дождитесь выдачи и обновите статус.'],
+   notice:'Если покупка уже обрабатывается, проверьте историю покупок перед повторной оплатой. После сохранения адреса перейдите к проверке.',
+   shots:[['proxy','Свой адрес'],['buy','Прокси ZetSlay']]}),
+  kbSection('Проверьте подключение','На экране «Остался один шаг» проверьте четыре строки. Бот проверен, привязка подтверждена, ключ и прокси сохранены.',{
+   steps:['Нажмите «Проверить и подключить». Мастер проверит чтение заказов и чатов через прокси.','После подтверждения сверьте название магазина и время последнего чтения. Если продаж ещё не было, список заказов может быть пустым.'],
+   notice:'При ошибке откройте диагностику прокси или исправьте указанный шаг. Не начинайте заново, пока не проверили причину.',
+   shots:[['verify','Статусы перед проверкой']]}),
+ ];
+}
 const kbOriginal = Object.freeze([
- {id:'connect',category:'connection',title:'Подключить магазин',summary:'Пять шагов: от Telegram-бота до проверки FunPay.',minutes:2,tags:['старт','подключение','прокси','бот','BotFather','пароль','тариф'],action:'connect',related:['golden-key','connection-errors'],sections:[
-  kbSection('Перед началом','Активируйте пробный период или подписку в кабинете. Бессрочная покупка сохраняет лицензию на плагин, но не заменяет подписку. Подготовьте аккаунт FunPay и прокси.'),
-  kbSection('Подключение по порядку',[],{steps:['Нажмите «Подключить FunPay» в кабинете ZetSlay.','Создайте своего Telegram-бота через @BotFather. Вставьте токен в поле мастера.','На следующем шаге создайте пароль доступа к рабочему боту и выполните подсказки мастера. Пароль кабинета и пароль бота — разные пароли.','Добавьте Golden Key своего аккаунта FunPay и реквизиты прокси. Прокси можно купить в ZetSlay.','Запустите проверку и дождитесь подтверждения подключения. Затем обновите данные магазина.']}),
-  kbSection('Проверьте подключение','На шаге «Проверка» нажмите «Проверить и подключить». Сверьте название магазина и время последнего чтения. Если подключение подтверждено и продаж пока не было, пустой список заказов ожидаем. При сбое откройте «Если магазин не подключается».',{notice:'Токен бота, Golden Key и реквизиты прокси вводите в поля кабинета. Поддержке эти данные не нужны.'})]},
+ {id:'connect',category:'connection',title:'Подключить магазин',summary:'Пять шагов со снимками экрана для компьютера, Android и iPhone.',minutes:4,tags:['старт','подключение','прокси','бот','BotFather','пароль','тариф'],action:'connect',related:['golden-key','connection-errors'],sections:kbWalkSteps('pc')},
  {id:'golden-key',category:'keys',title:'Golden Key на компьютере',summary:'Получите ключ через Cookie-Editor или встроенные инструменты браузера.',minutes:2,tags:['golden_key','cookie','Chrome','Edge','Opera','Яндекс','Windows','Mac','EditThisCookie','компьютер'],action:'connect',related:['golden-key-android','golden-key-iphone'],sections:[
   kbSection('Установите Cookie-Editor','Откройте сайт разработчика Cookie-Editor, выберите свой браузер и установите расширение из его магазина. Так проще найти нужное расширение среди похожих названий.',{link:{href:'https://cookie-editor.com/',label:'Выбрать браузер на сайте Cookie-Editor'}}),
   kbSection('Найдите и скопируйте ключ',[],{steps:['Откройте funpay.com и войдите в свой аккаунт.','Нажмите значок расширений в браузере и откройте Cookie-Editor на вкладке FunPay.','Найдите golden_key, разверните строку и скопируйте поле Value («Значение»).','Вставьте только значение в поле Golden Key мастера ZetSlay — без имени cookie и кавычек.']}),
@@ -206,21 +234,33 @@ const kbOriginal = Object.freeze([
 const KB_ARTICLES = Object.freeze([...kbOriginal,...kbCore]);
 const kbEscape = value => String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const kbIcon = name => name==='arrow-left' ? '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m14 6-6 6 6 6M8 12h12"/></svg>' : name==='link' ? '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m10 13 4-4M8 15l-2 2a4 4 0 0 1-6-6l4-4a4 4 0 0 1 6 0M16 9l2-2a4 4 0 0 1 6 6l-4 4a4 4 0 0 1-6 0" transform="translate(1 0) scale(.9)"/></svg>' : `<svg aria-hidden="true"><use href="#i-${name}"/></svg>`;
-function kbLink(id) {const url=new URL(location.pathname,location.origin);url.searchParams.set('kb',id);url.hash='guide';return url.href;}
+function kbLink(id) {
+ const url=new URL(location.pathname,location.origin);
+ url.searchParams.set('kb',id);
+ if(id==='connect'&&kbState.article===id){
+  url.searchParams.set('kbDevice',kbState.device);
+  url.searchParams.set('kbStep',String(kbState.step+1));
+ }
+ url.hash='guide';return url.href;
+}
 const kbDevices = [['golden-key','Компьютер'],['golden-key-android','Android'],['golden-key-iphone','iPhone']];
 function kbGuideNav(id){
  const devices=kbDevices.some(([slug])=>slug===id);
  if(!devices&&!['connect','telegram','proxy','connection-errors'].includes(id))return '';
  const tabs=devices?`<nav class="kd-devices" aria-label="Инструкция для устройства">${kbDevices.map(([slug,label])=>
   `<button type="button" data-kb-open="${slug}" aria-current="${slug===id?'page':'false'}">${label}</button>`).join('')}</nav>`:'';
- return `${tabs}<a class="kb-text-link kd-film" href="https://youtu.be/EHlRSF1kd84" target="_blank" rel="noopener noreferrer">Подключение FunPay · YouTube ${kbIcon('external')}</a>`;
+ const keyGuide=Object.keys(kbPlatforms).find(key=>kbPlatforms[key].key===id);
+ const resume=keyGuide?`<button class="kd-resume" type="button" data-kb-open="connect" data-kb-device="${keyGuide}" data-kb-step="3">К шагу 3 из 5 · Ключ ${kbIcon('chevron')}</button>`:'';
+ return `${tabs}${resume}<a class="kb-text-link kd-film" href="https://youtu.be/EHlRSF1kd84" target="_blank" rel="noopener noreferrer">Подключение FunPay · YouTube ${kbIcon('external')}</a>`;
 }
 // Static teaching material only. No account data, remote embeds or autoplay.
 const kbFigures = {
  'telegram:0':['bot.png','Куда ввести токен созданного бота'],
  'telegram:1':['password.png','Как выглядит шаг создания пароля'],
  'proxy:2':['new-proxy.png','Где выбрать новый адрес'],
- 'connect:2':['verify.png','Что проверить перед подключением']
+ 'golden-key:1':['pc-key.png','Куда ввести ключ в ZetSlay'],
+ 'golden-key-android:1':['mobile-key.png','Куда ввести ключ на Android'],
+ 'golden-key-iphone:1':['mobile-key.png','Куда ввести ключ на iPhone']
 };
 function kbMedia(media){
  if(!media)return '';
@@ -242,7 +282,51 @@ async function kbCopy() {
  try {await navigator.clipboard.writeText(link);if(kbState.article===id)root.querySelector('[data-kb-copy-status]').textContent='Ссылка на инструкцию скопирована.';}
  catch {if(kbState.article!==id)return;const input=root.querySelector('[data-kb-share-link]');input.hidden=false;input.value=link;input.focus();input.select();root.querySelector('[data-kb-copy-status]').textContent='Выделенная ссылка готова к копированию.';}
 }
-const kbState={query:'',category:'all',article:null};
+const kbState={query:'',category:'all',article:null,device:'pc',step:0};
+function kbPickDevice(value){
+ if(Object.hasOwn(kbPlatforms,value))return value;
+ const agent=navigator.userAgent||'';
+ return /iphone|ipod/i.test(agent)?'iphone':/android/i.test(agent)?'android':'pc';
+}
+function kbClearRoute(url){
+ for(const key of ['kb','kbStep','kbDevice'])url.searchParams.delete(key);
+}
+function kbWalkMarkup(a){
+ const {step,device}=kbState, os=kbPlatforms[device], s=a.sections[step];
+ const labels=['Бот','Привязка','Ключ','Прокси','Проверка'];
+ const help=['telegram','bot-help',os.key,'proxy','connection-errors'][step];
+ const screen=device==='pc'?'pc':'mobile';
+ const pictures=s.shots.map(([file,label])=>{
+  const src='assets/guide/'+screen+'-'+file+'.png';
+  return `<a href="${src}" target="_blank" rel="noopener noreferrer" aria-label="Увеличить · ${label}"><img src="${src}" alt="${label}"><span>${label} ${kbIcon('external')}</span></a>`;
+ });
+ const gallery=s.shots.length>1?`<details><summary>${s.shots[1][1]}</summary>${pictures[1]}</details>`:'';
+ return `<div class="kw">
+  <div class="kw-head"><h2 tabindex="-1" data-kb-article-title>Подключение FunPay</h2>
+   <div class="kd-devices" role="group" aria-label="Ваше устройство">${Object.entries(kbPlatforms).map(([k,v])=>`<button type="button" data-walk-device="${k}" aria-pressed="${k===device}">${v.label}</button>`).join('')}</div>
+  </div>
+  <nav aria-label="Шаги инструкции">${labels.map((label,i)=>`<button type="button" data-walk-step="${i+1}" aria-current="${step===i?'step':'false'}"><span>${i+1}</span>${label}</button>`).join('')}</nav>
+  <article>
+   <div class="kw-copy">
+    <h3 tabindex="-1"><span class="kd-sr">Шаг ${step+1} из 5. </span>${s.title}</h3>
+    <p>${s.body[0]}</p>
+    <button class="kw-jump" type="button" data-walk-jump="figure"><img alt="" src="assets/guide/${screen}-${s.shots[0][0]}.png">${gallery?'Посмотреть оба экрана':'Посмотреть пример'} ${kbIcon('chevron')}</button>
+    <ol${step===3?' class="kw-options"':''}>${s.steps.map(t=>`<li>${kbEscape(t)}</li>`).join('')}</ol>
+    <p class="kw-note">${s.notice}</p>
+    <button type="button" class="kw-help" data-kb-open="${help}">${kbEscape(kbById.get(help).title)} ${kbIcon('chevron')}</button>
+   </div>
+   <figure tabindex="-1"><figcaption>Пример в кабинете · ${os.label}</figcaption>${pictures[0]}${gallery}
+    <button class="kw-jump" type="button" data-walk-jump="text">К инструкции ↑</button>
+   </figure>
+  </article>
+  <footer>
+   ${step?`<button type="button" data-walk-step="${step}">${kbIcon('arrow-left')} Назад</button>`:''}
+   ${kbAction(a)}
+   ${step<4?`<button type="button" data-walk-step="${step+2}">Далее · ${labels[step+1]} ${kbIcon('chevron')}</button>`:''}
+  </footer>
+  ${kbGuideNav(a.id)}
+ </div>`;
+}
 const kbCategory=id=>KB_CATEGORIES.find(c=>c.id===id);
 const kbById=new Map(KB_ARTICLES.map(a=>[a.id,a]));
 const kbNormalize = value => String(value||'').toLocaleLowerCase('ru-RU').replace(/ё/g,'е').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
@@ -396,9 +480,17 @@ function kbDownload(article){
  const a=document.createElement('a');a.href=file;a.download='ZetSlay-'+(article?.id||kbState.category)+'.txt';
  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(file),2000);
 }
-function kbOpen(id,{updateUrl=true,focus=true}={}){
- const a=kbById.get(id),root=document.querySelector('[data-knowledge-base]');
+function kbOpen(id,{updateUrl=true,focus=true,device,step,replace=false}={}){
+ let a=kbById.get(id);
+ const root=document.querySelector('[data-knowledge-base]');
  if(!a||!root)return false;
+ if(id==='connect'){
+  const url=new URL(location.href);
+  kbState.device=kbPickDevice(device??(updateUrl?null:url.searchParams.get('kbDevice')));
+  const part=step??(updateUrl?null:url.searchParams.get('kbStep'));
+  kbState.step=/^[1-5]$/.test(part)?Number(part)-1:0;
+  a={...a,sections:kbWalkSteps(kbState.device),related:[kbPlatforms[kbState.device].key,'connection-errors']};
+ }
  kbState.article=id;
  root.querySelector('[data-kb-library]').hidden=true;
  const reader=root.querySelector('[data-kb-reader]');reader.hidden=false;
@@ -409,18 +501,18 @@ function kbOpen(id,{updateUrl=true,focus=true}={}){
    <button type="button" data-kb-save>Скачать TXT</button>
   </div>
   <p data-kb-copy-status role="status" aria-live="polite"></p><input data-kb-share-link readonly aria-label="Ссылка на инструкцию" hidden>
-  <div class="kd-reading">
+  ${id==='connect'?kbWalkMarkup(a):`<div class="kd-reading">
    <header><span>${kbEscape(c.name)} · ${a.minutes} мин чтения</span>
     <h2 tabindex="-1" data-kb-article-title>${kbEscape(a.title)}</h2><p>${kbEscape(a.summary)}</p>${kbGuideNav(a.id)}</header>
    <nav class="kd-toc" aria-label="Содержание статьи"><h3>В этой инструкции</h3>
     ${a.sections.map((s,i)=>`<button type="button" data-kb-section="${i}">${kbEscape(s.title)}</button>`).join('')}
    </nav>
    <article>${a.sections.map(kbSectionMarkup).join('')}<footer>${kbAction(a)}</footer></article>
-  </div>
+  </div>`}
   <section class="kd-group"><h3>Читайте также</h3><div class="kd-stack">${a.related.map(k=>kbById.get(k)).filter(Boolean).map(kbCard).join('')}</div></section>`;
  if(typeof requestAnimationFrame==='function')requestAnimationFrame(()=>kbActiveSection(root));
  if(updateUrl){
-  const method=history.pushState?'pushState':'replaceState';
+  const method=!replace&&history.pushState?'pushState':'replaceState';
   history[method](null,'',kbLink(id));
  }
  if(focus){
@@ -434,7 +526,7 @@ function kbClose({focus=true,updateUrl=true}={}){
  const previous=kbState.article;kbState.article=null;
  root.querySelector('[data-kb-reader]').hidden=true;root.querySelector('[data-kb-library]').hidden=false;
  if(updateUrl){
-  const url=new URL(location.href);url.searchParams.delete('kb');history.replaceState(null,'',url.href);
+  const url=new URL(location.href);kbClearRoute(url);history.replaceState(null,'',url.href);
  }
  kbRenderList();
  const origin=kbState.origin;
@@ -482,7 +574,7 @@ function kbInit(){
    const url=new URL(location.href);
    if(root.hidden&&url.hash!=='#guide'&&url.searchParams.has('kb')){
     root.querySelectorAll('video').forEach(video=>video.pause());
-    url.searchParams.delete('kb');
+    kbClearRoute(url);
     history.replaceState(history.state,'',url.href);
    }else if(!root.hidden&&kbState.article&&!url.searchParams.has('kb')){
     kbClose({focus:false,updateUrl:false});
@@ -501,10 +593,27 @@ function kbInit(){
  });
  root.addEventListener('click',event=>{
   const find=s=>event.target.closest(s);
+  const jump=find('[data-walk-jump]');
+  if(jump){
+   const target=root.querySelector(jump.dataset.walkJump==='figure'?'.kw figure':'.kw h3');
+   const extra=target?.querySelector?.('details');
+   if(extra)extra.open=true;
+   target?.focus({preventScroll:true});
+   target?.scrollIntoView?.({block:'start'});
+   return;
+  }
+  const move=find('[data-walk-step]'),pick=find('[data-walk-device]');
+  if((move||pick)&&kbState.article==='connect'){
+   kbOpen('connect',{device:pick?.dataset.walkDevice??kbState.device,step:move?.dataset.walkStep??kbState.step+1,replace:true,focus:false});
+   root.querySelector(move?'.kw h3':'[data-walk-device][aria-pressed=true]')?.focus({preventScroll:true});
+   root.querySelector('.kw')?.scrollIntoView?.({block:'start'});
+   return;
+  }
   const open=find('[data-kb-open]');
   if(open){
    if(!kbState.article)kbState.origin=open;
-   if(kbOpen(open.dataset.kbOpen) && open.dataset.kbPart){
+   const article=open.dataset.kbDeviceKey!==undefined?kbPlatforms[kbPickDevice()].key:open.dataset.kbOpen;
+   if(kbOpen(article,{device:open.dataset.kbDevice,step:open.dataset.kbStep}) && open.dataset.kbPart){
     const target=root.querySelector('#kb-section-'+open.dataset.kbPart);
     target?.scrollIntoView?.({block:'start'});
     target?.querySelector('h3')?.focus({preventScroll:true});
@@ -514,7 +623,11 @@ function kbInit(){
   if(find('[data-kb-back]')){kbClose();return;}
   if(find('[data-kb-copy]')){kbCopy();return;}
   if(find('[data-kb-download]')){kbDownload();return;}
-  if(find('[data-kb-save]')){kbDownload(kbById.get(kbState.article));return;}
+  if(find('[data-kb-save]')){
+   const article=kbById.get(kbState.article);
+   kbDownload(article.id==='connect'?{...article,title:article.title+' · '+kbPlatforms[kbState.device].label,sections:kbWalkSteps(kbState.device)}:article);
+   return;
+  }
   const category=find('[data-kb-category]');
   if(category){
    const value=category.dataset.kbCategory;
