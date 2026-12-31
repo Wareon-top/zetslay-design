@@ -26,10 +26,10 @@ cp -R "$work/staged" "$work/tests"
 for file in service-access-policy.test.mjs plugin-purchase-options.test.mjs knowledge-base.test.mjs legal.test.mjs legal-acceptance.test.mjs legal-cabinet.js legal-acceptance.js plugin-cover.js plugin-rarity.js plugin-page.js; do cp "$work/incoming/app/$file" "$work/tests/app/$file"; done
 # Load the media and versioned legal script used by the staged tests from the same commit.
 # Keep test-only dependencies outside the installer write set.
-git ls-tree -r --name-only "$revision" -- app | grep -E '^app/(assets/guide/|legal-cabinet-[0-9]{8}\.js$)' > "$work/test-assets"
-mkdir -p "$work/tests/app/assets/guide"
+git ls-tree -r --name-only "$revision" -- app | grep -E \
+ '^app/(assets/guide/[a-z0-9-]+\.(png|webp|mp4|vtt)|assets/plugin-covers/plg-autosmm\.webp|cabinet-v3/assets/quality-v2/plg-[a-z0-9-]+\.webp|legal-cabinet-[0-9]{8}\.js)$' > "$work/test-assets"
+mkdir -p "$work/tests/app/assets/guide" "$work/tests/app/assets/plugin-covers" "$work/tests/app/cabinet-v3/assets/quality-v2"
 while IFS= read -r file; do
- [[ "$file" =~ ^app/assets/guide/[a-z0-9-]+\.(png|webp|mp4|vtt)$ || "$file" =~ ^app/legal-cabinet-[0-9]{8}\.js$ ]] || exit 1
  git show "$revision:$file" > "$work/tests/$file"
 done < "$work/test-assets"
 # Test against the cabinet's real page renderer and rarity table when present.
