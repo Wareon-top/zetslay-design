@@ -10,7 +10,11 @@ class StageTest(unittest.TestCase):
    (incoming/'store-tools-app-patches.json').write_bytes((project/'deploy/store-tools-app-patches.json').read_bytes())
    mod.stage(project/'app',incoming,root/'out')
    self.assertEqual((root/'out/app.js').read_bytes(),(project/'app/app.js').read_bytes())
-   self.assertIn('app.js?v=20261024-bot-password-step',(root/'out/index.html').read_text())
+   self.assertIn('app.js?v=20261231-056',(root/'out/index.html').read_text())
+   self.assertIn("viewTitles['store-tools']='Автоматизация';",(root/'out/store-tools.js').read_text())
+   self.assertIn('funpay-learning.js?v=kb-056',(root/'out/index.html').read_text())
+   (incoming/'store-tools.js').write_text('/* registration missing */')
+   with self.assertRaises(AssertionError):mod.stage(project/'app',incoming,root/'broken')
  def test_preserves_local_assets_and_is_idempotent(self):
   with tempfile.TemporaryDirectory() as tmp:
    root=Path(tmp);local=root/'local';incoming=root/'incoming';first=root/'first';second=root/'second';local.mkdir();incoming.mkdir()
