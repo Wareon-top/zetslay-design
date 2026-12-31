@@ -8,7 +8,10 @@ export async function checkPublicLinks(root) {
   const missing=[];
   for(const file of files){
     const text=await readFile(join(base,file),'utf8');
-    for(const [,link]of text.matchAll(/\b(?:href|src|poster)=["']([^"'<>]+)["']/g)){
+    for(const match of text.matchAll(/\b(?:href|src|poster)=["']([^"'<>]+)["']/g)){
+      const link=match[1];
+      // A JS path prefix like src='assets/guide/'+file must resolve to a directory.
+      const prefix=file.endsWith('.js')&&link.endsWith('/')&&/^\s*\+(?![+=])/.test(text.slice(match.index+match[0].length));
       if(link.startsWith('#')||link.includes('${')||link.includes('{{')||link.includes(' + '))continue;
       let url;try{url=new URL(link,new URL(file,'https://zetslay.pro/'));}catch{continue;}
       if(url.origin!=='https://zetslay.pro')continue;
@@ -16,7 +19,12 @@ export async function checkPublicLinks(root) {
       const target=resolve(base,'.'+pathname);
       const within=relative(base,target);
       if(isAbsolute(within)||within==='..'||within.startsWith('..'+sep)){missing.push({file,target:pathname});continue;}
-      try{const item=await stat(target);if(item.isDirectory())await stat(join(target,'index.html'));}
+      try{
+        const item=await stat(target);
+        if(prefix){
+          if(!item.isDirectory())missing.push({file,target:pathname});
+        }else if(item.isDirectory())await stat(join(target,'index.html'));
+      }
       catch{missing.push({file,target:pathname});}
     }
   }

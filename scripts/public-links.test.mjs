@@ -16,5 +16,10 @@ test('checks dynamic UI static links as well as HTML, with root paths, query ver
   assert.deepEqual(await checkPublicLinks(root),[{file:'app/shop.js',target:'/legal/terms.html'}]);
   await writeFile(join(root,'legal/terms.html'),'<a href="/legal/">all</a>');
   assert.deepEqual(await checkPublicLinks(root),[]);
+  await mkdir(join(root,'app/media'));
+  await writeFile(join(root,'app/shop.js'),"const src='media/'+file; const poster='missing/' + name;");
+  assert.deepEqual(await checkPublicLinks(root),[{file:'app/shop.js',target:'/app/missing/'}]);
+  await writeFile(join(root,'app/shop.js'),'const markup=`<a href="media/">Media</a>`;');
+  assert.deepEqual(await checkPublicLinks(root),[{file:'app/shop.js',target:'/app/media/'}]);
  }finally{await rm(root,{recursive:true,force:true});}
 });
