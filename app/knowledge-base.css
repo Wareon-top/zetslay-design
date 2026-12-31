@@ -166,7 +166,14 @@
 .kd .kw-lesson time{border-left:1px solid #ff90454d;padding-left:10px;margin-left:4px;font-size:13px;font-variant-numeric:tabular-nums}
 .kd .kw-lesson [aria-expanded=true] svg{transform:rotate(-90deg)}
 .kd .kw-lesson .kd-clip{margin:10px 0 0;padding:0;background:transparent;text-align:left}
-.kd .kw-lesson video{display:block;width:min(100%,40vh);max-height:66vh;aspect-ratio:20/33}
+.kd .kw-lesson video{display:block;width:min(100%,86vh);max-height:67vh;aspect-ratio:40/31}
+.kd .kw article:has(.kw-lesson [aria-expanded=true]){grid-template-columns:100%}
+.kd .kw article:has(.kw-lesson [aria-expanded=true]) .kw-copy{max-width:820px;margin:auto;width:100%}
+.kd .kw article:has(.kw-lesson [aria-expanded=true])>figure{justify-self:center;max-width:100%}
+.kd .kw-pair{display:flex;gap:8px 12px;flex-wrap:wrap;margin-top:16px}
+.kd .kw-pair .kw-lesson{margin:0}
+.kd .kw-pair .kw-lesson:has([aria-expanded=true]){width:100%}
+.kd .kw-pair [data-lesson-caption]{font:inherit}
 .kd .kw-lesson figcaption{margin-top:5px;font-size:13px}
 .kd .kw-lesson video::cue{font-size:0.72em;color:#e3e3ed;background-color:#101014}
 @container(min-width:851px) and (max-width:910px){

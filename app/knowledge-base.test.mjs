@@ -140,6 +140,18 @@ test('key shortcut picks the phone guide while the manual device choice stays av
   assert.equal(app.run('kbState.article'),'golden-key');
  }
 });
+test('Telegram article offers creation and linking separately before any audio or video loads',()=>{
+ const app=harness();
+ app.run("kbOpen('telegram')");
+ const html=app.node('[data-kb-reader]').innerHTML;
+ assert.match(html,/data-kb-lesson="0".*?aria-controls="kb-player-0"/);
+ assert.match(html,/data-kb-lesson="1".*?aria-controls="kb-player-1"/);
+ assert.doesNotMatch(html,/<video|<audio|\.mp4|\.vtt/);
+ const video=app.run("kbMedia(['fp-link.mp4','Привязка Telegram','fp-link.vtt'])");
+ assert.match(video,/fp-link\.mp4\?v=2/);
+ assert.match(video,/fp-link\.vtt\?v=2/);
+ assert.doesNotMatch(video,/autoplay|track default/);
+});
 test('each FunPay lesson loads on demand and has a complete local Russian caption track',()=>{
  const app=harness();
  const clips=app.run('kbClips');
@@ -155,7 +167,7 @@ test('each FunPay lesson loads on demand and has a complete local Russian captio
   assert.ok(bytes.indexOf('moov')>0&&bytes.indexOf('moov')<bytes.indexOf('mdat'));
   const text=readFileSync(new URL('fp-'+slug+'.vtt',src),'utf8');
   assert.match(text,/^WEBVTT/);
-  const cues=[...text.matchAll(/00:00:(\d+)\.000 --> 00:00:(\d+)\.000[^\n]*\n([^\n]+)/g)];
+  const cues=[...text.matchAll(/00:00:(\d+\.\d{3}) --> 00:00:(\d+\.\d{3})[^\n]*\n([^\n]+)/g)];
   assert.ok(cues.length>=4);
   let t=0;
   for(const [,start,end,line] of cues){

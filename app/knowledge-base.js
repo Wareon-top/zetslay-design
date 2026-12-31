@@ -193,7 +193,7 @@ function kbWalkSteps(device){
    notice:'Дальше появится форма пароля или привязки. Токен не отправляйте в чаты или поддержку.',
    shots:[['bot','Где сохранить токен бота']]}),
   kbSection('Привяжите Telegram','Для входа в управление ботом нужен отдельный пароль. Пароль от Telegram или ZetSlay сюда не подходит.',{
-   steps:['Если видите два поля, придумайте пароль, повторите его и нажмите «Сохранить пароль и продолжить».','Нажмите «Проверить бота и получить код». Сверьте имя бота и откройте его по ссылке мастера.','Нажмите «Запустить» или отправьте показанную команду /start с кодом своему боту. В @BotFather эту команду отправлять не нужно.',os.back+' Если шаг не сменился автоматически, нажмите «Проверить привязку».'],
+   steps:['Создайте отдельный пароль из 12–256 символов с буквами и цифрами. Повторите его и нажмите «Сохранить пароль и продолжить». Если пароль уже задан, пропустите этот пункт.','Нажмите «Проверить бота и получить код». Кабинет покажет команду /start с шестизначным кодом привязки. Откройте своего бота по ссылке и сверьте имя.','Нажмите «Запустить». Если привязка не подтвердилась, отправьте своему боту команду целиком из кабинета. Код в ролике учебный. Никому не передавайте код входа в Telegram.','Дождитесь ответа «Telegram привязан». При первом открытии меню магазина бот попросит пароль, созданный в ZetSlay.',os.back+' Если шаг не сменился автоматически, нажмите «Проверить привязку».'],
    notice:'При успешной привязке появится шаг «Ключ». Если код истёк, запросите новый в мастере.',
    shots:[['password','Создание пароля'],['link','Получение кода привязки']]}),
   kbSection('Подключите свой магазин','Убедитесь, что на funpay.com открыт нужный аккаунт продавца. '+os.tip,{
@@ -251,7 +251,8 @@ function kbGuideNav(id){
   `<button type="button" data-kb-open="${slug}" aria-current="${slug===id?'page':'false'}">${label}</button>`).join('')}</nav>`:'';
  const keyGuide=Object.keys(kbPlatforms).find(key=>kbPlatforms[key].key===id);
  const resume=keyGuide?`<button class="kd-resume" type="button" data-kb-open="connect" data-kb-device="${keyGuide}" data-kb-step="3">К шагу 3 из 5 · Ключ ${kbIcon('chevron')}</button>${kbLesson(2)}`:'';
- return `${tabs}${resume}<a class="kb-text-link kd-film" href="https://youtu.be/EHlRSF1kd84" target="_blank" rel="noopener noreferrer">Подключение FunPay · YouTube ${kbIcon('external')}</a>`;
+ const lessons=id==='telegram'?`<div class="kw-pair">${kbLesson(0,'Создать бота')}${kbLesson(1,'Привязать Telegram')}</div>`:'';
+ return `${tabs}${resume}${lessons}<a class="kb-text-link kd-film" href="https://youtu.be/EHlRSF1kd84" target="_blank" rel="noopener noreferrer">Подключение FunPay · YouTube ${kbIcon('external')}</a>`;
 }
 // Static teaching material only. No account data, remote embeds or autoplay.
 const kbFigures = {
@@ -269,7 +270,7 @@ function kbMedia(media){
  const title=kbEscape(label),src='assets/guide/'+file;
  if(file.endsWith('.mp4')){
   if(!/^[a-z0-9-]+\.vtt$/.test(captions))return '';
-  return `<figure class="kd-clip"><video controls playsinline preload="none" aria-label="${title}" src="${src}"><track default kind="captions" srclang="ru" label="Русский" src="assets/guide/${captions}"></video><figcaption>${title}</figcaption></figure>`;
+  return `<figure class="kd-clip"><video controls playsinline preload="none" aria-label="${title}" src="${src}?v=2"><track kind="captions" srclang="ru" label="Русский" src="assets/guide/${captions}?v=2"></video><figcaption>${title}</figcaption></figure>`;
  }
  return `<details class="kd-example"><summary>${kbIcon('eye')}${title}</summary><a href="${src}" target="_blank" rel="noopener noreferrer"><img loading="lazy" decoding="async" alt="${title}" src="${src}">Открыть в полном размере ${kbIcon('external')}</a></details>`;
 }
@@ -292,15 +293,15 @@ function kbClearRoute(url){
  for(const key of ['kb','kbStep','kbDevice'])url.searchParams.delete(key);
 }
 const kbClips=[
- ['bot','Рабочий бот',18],['link','Привязка Telegram',23],['key','Ключ магазина',16],
- ['proxy','Выбор прокси',20],['verify','Проверка подключения',18]
+ ['bot','Создание бота',25],['link','Привязка Telegram',41],['key','Ключ магазина',13],
+ ['proxy','Выбор прокси',19],['verify','Проверка подключения',18]
 ];
-function kbLesson(step){
+function kbLesson(step,caption='Смотреть видео'){
  const [,label,seconds]=kbClips[step];
  return `<div class="kw-lesson">
   <button type="button" data-kb-lesson="${step}" aria-expanded="false" aria-controls="kb-player-${step}">
    <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" stroke="none" d="M6 3.8v16.4L20 12z"/></svg>
-   <span>Смотреть видео</span><time datetime="PT${seconds}S">0:${seconds}</time>
+   <span data-lesson-caption="${caption}">${caption}</span><time datetime="PT${seconds}S">0:${seconds}</time>
   </button>
   <div id="kb-player-${step}" hidden aria-label="${label}"></div>
  </div>`;
@@ -311,10 +312,14 @@ function kbPlayLesson(button){
  const open=panel.hidden;
  panel.hidden=!open;
  button.setAttribute('aria-expanded',String(open));
- button.querySelector('span').textContent=open?'Скрыть видео':'Смотреть видео';
+ const caption=button.querySelector('span');
+ caption.textContent=open?'Скрыть видео':caption.dataset.lessonCaption;
  if(!open){panel.querySelector('video')?.pause();return;}
+ button.closest('[data-kb-reader]').querySelectorAll('[data-kb-lesson][aria-expanded="true"]').forEach(other=>{
+  if(other!==button)kbPlayLesson(other);
+ });
  if(!panel.firstElementChild){
-  panel.innerHTML=kbMedia(['fp-'+slug+'.mp4',label+' · без звука','fp-'+slug+'.vtt']);
+  panel.innerHTML=kbMedia(['fp-'+slug+'.mp4',label+(button.dataset.kbLesson<2?' · Telegram Web показан на учебном примере.':' · Учебный пример.'),'fp-'+slug+'.vtt']);
  }
  const player=panel.querySelector('video');
  player.play().catch(error=>{
@@ -527,7 +532,7 @@ function kbOpen(id,{updateUrl=true,focus=true,device,step,replace=false}={}){
  kbState.article=id;
  root.querySelector('[data-kb-library]').hidden=true;
  const reader=root.querySelector('[data-kb-reader]');reader.hidden=false;
- reader.querySelector('video')?.pause?.();
+ reader.querySelectorAll?.('video').forEach(video=>video.pause());
  const c=kbCategory(a.category);
  reader.innerHTML=`<div class="kd-tools">
    <button type="button" data-kb-back>${kbIcon('arrow-left')} К списку</button>
@@ -558,7 +563,7 @@ function kbOpen(id,{updateUrl=true,focus=true,device,step,replace=false}={}){
 function kbClose({focus=true,updateUrl=true}={}){
  const root=document.querySelector('[data-knowledge-base]');if(!root)return;
  const previous=kbState.article;kbState.article=null;
- root.querySelector('[data-kb-reader] video')?.pause?.();
+ root.querySelector('[data-kb-reader]').querySelectorAll?.('video').forEach(video=>video.pause());
  root.querySelector('[data-kb-reader]').hidden=true;root.querySelector('[data-kb-library]').hidden=false;
  if(updateUrl){
   const url=new URL(location.href);kbClearRoute(url);history.replaceState(null,'',url.href);
