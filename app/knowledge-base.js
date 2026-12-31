@@ -22,11 +22,14 @@ const kbCore = [
   steps('Подготовьте кабинет','Войдите тем же способом, которым регистрировались. Проверьте имя и статус подписки в профиле.','Если доступен пробный период, активируйте его. Иначе откройте «Подписка и баланс» и выберите тариф.'),
   steps('Подключите магазин','Откройте «Профиль» → «Подключение FunPay». Пройдите шаги мастера для одного магазина.','Проверьте название магазина вверху боковой панели. Сравните время обновления и последние заказы с FunPay.'),
   kbSection('Первый сценарий','Выберите одну задачу, например напоминание о подтверждении. Проверьте текст и задержку. После первого подходящего заказа сопоставьте историю плагина с чатом FunPay.',{notice:'Убедитесь, что тот же сценарий не выполняется другим ботом. Иначе покупатель может получить два сообщения.'})),
+ kbGuide('starvell','connection','Доступность Starvell','В этой версии кабинета мастер подключения работает только с FunPay.','support','starvell старвелл старвел площадки маркетплейсы','connect support',
+  kbSection('Если вы ищете Starvell','В мастере FunPay нельзя подключить магазин Starvell. Уточните доступность площадки в поддержке ZetSlay. Укажите только название площадки.',{notice:'Не передавайте поддержке данные входа и не покупайте прокси для FunPay ради подключения Starvell.'})),
  kbGuide('telegram','connection','Персональный бот Telegram','Создание бота, привязка и проверка доступа.','telegram','телеграм тг бот botfather старт start код истек пароль привязать','connect bot-help sync',
   steps('Создайте отдельного бота','В Telegram откройте @BotFather и отправьте /newbot. Задайте имя и уникальное имя пользователя бота.','Перенесите токен в поле мастера подключения ZetSlay. Убедитесь, что этот бот не обслуживает другой сервис.'),
-  steps('Завершите привязку','Задайте пароль персонального бота в мастере. Перейдите в бота по кнопке из того же кабинета.','Нажмите «Запустить» и следуйте подсказкам. Если мастер выдал новую ссылку, используйте последнюю.'),
+  steps('Завершите привязку','Задайте отдельный пароль для управления ботом. На втором шаге появится «Привязка».','Нажмите «Проверить бота и получить код». Откройте своего бота по ссылке из мастера. Для этого шага нужен чат с созданным ботом.','Нажмите «Запустить» и следуйте подсказкам. Если мастер выдал новую ссылку, используйте последнюю.'),
   kbSection('Проверьте результат','Откройте меню магазина и сверьте название. Команда /diagnostics покажет состояние подключения и код обращения.',{notice:'Не пересылайте токен, пароль, код запуска и ссылку с кодом даже в поддержку.'})),
- kbGuide('proxy','connection','Купить, продлить или заменить прокси','Выбор адреса, оплата с баланса и подключение к магазину.','proxy-shop','прокси proxy продление истек срок статус поставщика новый адрес купить','topup connection-errors sync',
+ kbGuide('proxy','connection','Свой прокси или покупка в ZetSlay','Как подключить свой адрес, купить новый или продлить действующий.','proxy-shop','прокси proxy продление истек срок статус поставщика новый адрес купить','topup connection-errors sync',
+  kbSection('У меня есть прокси','В мастере FunPay откройте «Прокси» → «У меня есть прокси». Введите адрес в формате, указанном под полем. Для SOCKS5 укажите протокол и порт поставщика. Нажмите «Сохранить прокси» и перейдите к проверке. Покупать ещё один адрес не нужно.'),
   kbSection('Какой вариант выбрать','Для действующего адреса можно выбрать «Продлить». Срок прибавится к текущей дате окончания после подтверждения поставщика. Если срок истёк, кабинет предложит новый адрес.'),
   steps('Покупка и подключение','Проверьте активность тарифа. В разделе «Прокси» выберите локацию и срок.','Сверьте итоговую стоимость и баланс. Если денег не хватает, пополните баланс, вернитесь к расчёту и подтвердите покупку один раз.','После выдачи нажмите «Проверить и подключить». Сверьте название магазина и дату окончания. Покупка адреса сама по себе не подтверждает авторизацию FunPay.'),
   kbSection('Изменился статус у поставщика','Обновите покупки. Если поставщик не подтверждает продление, можно выбрать «Купить новый адрес». Это отдельная покупка.',{notice:'Если операция уже началась, проверьте её в истории покупок. Не оплачивайте второй адрес, пока неизвестен результат первого заказа.'})),
@@ -180,7 +183,7 @@ const kbOriginal = Object.freeze([
  {id:'connect',category:'connection',title:'Подключить магазин',summary:'Пять шагов: от Telegram-бота до проверки FunPay.',minutes:2,tags:['старт','подключение','прокси','бот','BotFather','пароль','тариф'],action:'connect',related:['golden-key','connection-errors'],sections:[
   kbSection('Перед началом','Активируйте пробный период или подписку в кабинете. Бессрочная покупка сохраняет лицензию на плагин, но не заменяет подписку. Подготовьте аккаунт FunPay и прокси.'),
   kbSection('Подключение по порядку',[],{steps:['Нажмите «Подключить FunPay» в кабинете ZetSlay.','Создайте своего Telegram-бота через @BotFather. Вставьте токен в поле мастера.','На следующем шаге создайте пароль доступа к рабочему боту и выполните подсказки мастера. Пароль кабинета и пароль бота — разные пароли.','Добавьте Golden Key своего аккаунта FunPay и реквизиты прокси. Прокси можно купить в ZetSlay.','Запустите проверку и дождитесь подтверждения подключения. Затем обновите данные магазина.']}),
-  kbSection('Дальше','Выберите нужный плагин и настройте его в кабинете. Видеоурок доступен на главной странице базы знаний.',{notice:'Токен бота, Golden Key и реквизиты прокси вводите в поля кабинета. Поддержке эти данные не нужны.'})]},
+  kbSection('Проверьте подключение','На шаге «Проверка» нажмите «Проверить и подключить». Сверьте название магазина и время последнего чтения. Если подключение подтверждено и продаж пока не было, пустой список заказов ожидаем. При сбое откройте «Если магазин не подключается».',{notice:'Токен бота, Golden Key и реквизиты прокси вводите в поля кабинета. Поддержке эти данные не нужны.'})]},
  {id:'golden-key',category:'keys',title:'Golden Key на компьютере',summary:'Получите ключ через Cookie-Editor или встроенные инструменты браузера.',minutes:2,tags:['golden_key','cookie','Chrome','Edge','Opera','Яндекс','Windows','Mac','EditThisCookie','компьютер'],action:'connect',related:['golden-key-android','golden-key-iphone'],sections:[
   kbSection('Установите Cookie-Editor','Откройте сайт разработчика Cookie-Editor, выберите свой браузер и установите расширение из его магазина. Так проще найти нужное расширение среди похожих названий.',{link:{href:'https://cookie-editor.com/',label:'Выбрать браузер на сайте Cookie-Editor'}}),
   kbSection('Найдите и скопируйте ключ',[],{steps:['Откройте funpay.com и войдите в свой аккаунт.','Нажмите значок расширений в браузере и откройте Cookie-Editor на вкладке FunPay.','Найдите golden_key, разверните строку и скопируйте поле Value («Значение»).','Вставьте только значение в поле Golden Key мастера ZetSlay — без имени cookie и кавычек.']}),
@@ -196,6 +199,7 @@ const kbOriginal = Object.freeze([
  {id:'connection-errors',category:'diagnostics',title:'Если магазин не подключается',summary:'Что проверить при ошибке ключа, прокси или рабочего бота.',minutes:1,tags:['AUTH_REJECTED PROXY_TUNNEL_REJECTED PROXY_TLS_REJECTED','ошибка','PROXY_TIMEOUT','INVALID_SESSION','403','авторизация','прокси','бот','поддержка'],action:'support',related:['security','bot-help','proxy','sync'],sections:[
   kbSection('Ошибка авторизации','Заново войдите на FunPay, скопируйте актуальное значение golden_key и обновите его в мастере ZetSlay. Проверьте, что выбран нужный аккаунт.'),
   kbSection('Ошибка прокси','Проверьте срок действия, сервер, порт, логин и пароль. Для SOCKS5 укажите протокол и соответствующий порт. Таймаут соединения не означает, что Golden Key неверный.'),
+  kbSection('Ошибка 502 при проверке','Если диагностика сообщает об отказе CONNECT, прокси не открыл соединение. Подождите и обновите статус проверки. При отказе авторизации прокси проверьте его срок и данные у поставщика.',{notice:'Если виден только код 502, причина пока неизвестна. Не меняйте ключ и не покупайте второй адрес из-за одного сбоя. При повторении ошибки сообщите поддержке этап и время.'}),
   kbSection('Бот не отвечает','Убедитесь, что открыли именно своего рабочего бота. Проверьте завершение шага создания пароля в мастере и войдите в бота по его подсказке.'),
   kbSection('Нужна помощь?','Передайте поддержке текст ошибки, время попытки и название шага. На скриншоте скройте ключи, токены и реквизиты прокси.') ]}
 ]);
@@ -203,8 +207,34 @@ const KB_ARTICLES = Object.freeze([...kbOriginal,...kbCore]);
 const kbEscape = value => String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const kbIcon = name => name==='arrow-left' ? '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m14 6-6 6 6 6M8 12h12"/></svg>' : name==='link' ? '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m10 13 4-4M8 15l-2 2a4 4 0 0 1-6-6l4-4a4 4 0 0 1 6 0M16 9l2-2a4 4 0 0 1 6 6l-4 4a4 4 0 0 1-6 0" transform="translate(1 0) scale(.9)"/></svg>' : `<svg aria-hidden="true"><use href="#i-${name}"/></svg>`;
 function kbLink(id) {const url=new URL(location.pathname,location.origin);url.searchParams.set('kb',id);url.hash='guide';return url.href;}
+const kbDevices = [['golden-key','Компьютер'],['golden-key-android','Android'],['golden-key-iphone','iPhone']];
+function kbGuideNav(id){
+ const devices=kbDevices.some(([slug])=>slug===id);
+ if(!devices&&!['connect','telegram','proxy','connection-errors'].includes(id))return '';
+ const tabs=devices?`<nav class="kd-devices" aria-label="Инструкция для устройства">${kbDevices.map(([slug,label])=>
+  `<button type="button" data-kb-open="${slug}" aria-current="${slug===id?'page':'false'}">${label}</button>`).join('')}</nav>`:'';
+ return `${tabs}<a class="kb-text-link kd-film" href="https://youtu.be/EHlRSF1kd84" target="_blank" rel="noopener noreferrer">Подключение FunPay · YouTube ${kbIcon('external')}</a>`;
+}
+// Static teaching material only. No account data, remote embeds or autoplay.
+const kbFigures = {
+ 'telegram:0':['bot.png','Куда ввести токен созданного бота'],
+ 'telegram:1':['password.png','Как выглядит шаг создания пароля'],
+ 'proxy:2':['new-proxy.png','Где выбрать новый адрес'],
+ 'connect:2':['verify.png','Что проверить перед подключением']
+};
+function kbMedia(media){
+ if(!media)return '';
+ const [file,label,captions]=media;
+ if(!/^[a-z0-9-]+\.(?:png|webp|mp4)$/.test(file))return '';
+ const title=kbEscape(label),src='assets/guide/'+file;
+ if(file.endsWith('.mp4')){
+  if(!/^[a-z0-9-]+\.vtt$/.test(captions))return '';
+  return `<figure class="kd-clip"><video controls playsinline preload="none" aria-label="${title}" src="${src}"><track default kind="captions" srclang="ru" label="Русский" src="assets/guide/${captions}"></video><figcaption>${title}</figcaption></figure>`;
+ }
+ return `<details class="kd-example"><summary>${kbIcon('eye')}${title}</summary><a href="${src}" target="_blank" rel="noopener noreferrer"><img loading="lazy" decoding="async" alt="${title}" src="${src}">Открыть в полном размере ${kbIcon('external')}</a></details>`;
+}
 function kbSectionMarkup(s,index) {
- return `<section id="kb-section-${index}"><h3 tabindex="-1">${kbEscape(s.title)}</h3>${s.body.map(p=>`<p>${kbEscape(p)}</p>`).join('')}${s.steps?`<ol>${s.steps.map(p=>`<li>${kbEscape(p)}</li>`).join('')}</ol>`:''}${s.code?`<pre><code>${kbEscape(s.code)}</code></pre>`:''}${s.notice?`<aside class="kb-callout">${kbIcon('shield')}<p>${kbEscape(s.notice)}</p></aside>`:''}${s.link?`<a class="kb-text-link" href="${kbEscape(s.link.href)}" target="_blank" rel="noopener noreferrer">${kbEscape(s.link.label)} ${kbIcon('external')}</a>`:''}</section>`;
+ return `<section id="kb-section-${index}"><h3 tabindex="-1">${kbEscape(s.title)}</h3>${s.body.map(p=>`<p>${kbEscape(p)}</p>`).join('')}${s.steps?`<ol>${s.steps.map(p=>`<li>${kbEscape(p)}</li>`).join('')}</ol>`:''}${s.code?`<pre><code>${kbEscape(s.code)}</code></pre>`:''}${s.notice?`<aside class="kb-callout">${kbIcon('shield')}<p>${kbEscape(s.notice)}</p></aside>`:''}${s.link?`<a class="kb-text-link" href="${kbEscape(s.link.href)}" target="_blank" rel="noopener noreferrer">${kbEscape(s.link.label)} ${kbIcon('external')}</a>`:''}${kbMedia(kbFigures[kbState.article+':'+index])}</section>`;
 }
 async function kbCopy() {
  const id=kbState.article;if(!id)return;
@@ -224,12 +254,56 @@ const kbIndex=KB_ARTICLES.map(article=>{
  const text=kbNormalize(article.sections.flatMap(s=>[s.title,...kbLines(s)]).join(' '));
  return {article,title,lead,text,full:[title,lead,text].join(' ')};
 });
+// Keep aliases local. Never send queries or use account data to rank articles.
+const kbAliases = new Map([
+ ['айфон','iphone'],['айфона','iphone'],['айфоне','iphone'],['айос','iphone'],
+ ['андроид','android'],['андроиде','android'],['андройд','android'],['андроида','android'],
+ ['ботфазер','botfather'],['ботфатер','botfather'],
+ ['телеграмм','телеграм'],['старвелл','starvell'],['старвел','starvell']
+]);
+// Correct only unambiguous single-letter mistakes in a limited help vocabulary.
+const kbWords=['прокси','токен','телеграм','магазин','подключение','пароль','компьютер',
+ 'android','iphone','botfather','starvell','golden','подписка','пополнение'];
+function kbWord(word){
+ if(kbAliases.has(word))return kbAliases.get(word);
+ if(word.length<5||word.length>13||kbWords.includes(word))return word;
+ const variants=kbWords.filter(key=>{
+  if(Math.abs(word.length-key.length)>1)return false;
+  let i=0;
+  while(i<word.length&&word[i]===key[i])i++;
+  if(word.length===key.length)return word.slice(i+1)===key.slice(i+1)||
+   (word[i]===key[i+1]&&word[i+1]===key[i]&&word.slice(i+2)===key.slice(i+2));
+  return word.length>key.length ? word.slice(i+1)===key.slice(i) : key.slice(i+1)===word.slice(i);
+ });
+ return variants.length===1 ? variants[0] : word;
+}
+function kbIntent(query){
+ const phrase=kbNormalize(query).replace(/голд[еэ]н\s*ке[йи]/gu,'golden key')
+  .split(' ').map(kbWord).join(' ');
+ // Only promote relevant entries. Existing full-text hits remain available.
+ const shortcuts=[
+  [/starvell/u,['starvell']],
+  [/\b(iphone|ios|orion)\b/u,['golden-key-iphone']],
+  [/\bandroid\b/u,['golden-key-android']],
+  [/502|прокси.*(ошиб|не работа)|ошиб.*прокси/u,['connection-errors','sync']],
+  [/код.*(приход|приш|ист[её]к|недейств)|не (отвечает|работает) бот|бот (молчит|не отвеч)/u,['bot-help','telegram']],
+  [/botfather|^токен$|токен бота|взять токен|получить токен|bot token|пароль бота|созда(ть|ние) бота/u,['telegram','connect']],
+  [/не (вижу|видно|появля|приход|обновля|загружа).*заказ|заказ.*не (обновля|приход|видно)/u,['sync','orders']],
+  [/(сво[йея]|собственн|сторонн|купить).*прокси/u,['proxy']],
+  [/^(golden ?key|ключ|ключ funpay)$/u,['golden-key','golden-key-android','golden-key-iphone']],
+  [/^(как )?подключить магазин$|^подключение$/u,['connect']]
+ ];
+ return {phrase,preferred:shortcuts.find(([re])=>re.test(phrase))?.[1]||[]};
+}
 function kbSearch(query,category='all'){
- const terms=kbTerms(query), phrase=kbNormalize(query);
+ const {phrase,preferred}=kbIntent(query);
+ const terms=kbTerms(phrase);
  const results=[];
  for(const item of kbIndex){
   const {article,title,lead,full}=item;
   if(category!=='all'&&category!==article.category)continue;
+  const rank=preferred.indexOf(article.id);
+  if(rank>=0){results.push({article,score:10000-rank});continue;}
   if(!terms.length){results.push({article,score:0});continue;}
   let score=title===phrase?80:title.includes(phrase)?20:lead.includes(phrase)?10:0;
   let match=true;
@@ -285,7 +359,9 @@ function kbRenderList(){
   return `<section class="kd-group"><h3>${c.name}</h3><div class="kd-stack">${items.map(kbCard).join('')}</div></section>`;
  };
  const empty=`<div class="kd-empty">${kbIcon('search')}<h3>Ничего не найдено</h3>
-   <p>Попробуйте название плагина или код ошибки, например PROXY_TIMEOUT.</p>
+   <p>Введите название плагина или код ошибки. Не вводите ключи и пароли.</p>
+   <button type="button" data-kb-open="connect">Подключить магазин</button>
+   <button type="button" data-kb-open="connection-errors">Разобрать ошибку</button>
    ${name&&kbSearch(kbState.query).length?'<button type="button" data-kb-category="all">Искать во всех темах</button>':''}
    <button type="button" data-kb-reset>Сбросить поиск и фильтры</button></div>`;
  root.querySelector('[data-kb-results]').innerHTML=!list.length?empty:kbState.query||name?
@@ -298,9 +374,13 @@ function kbRenderList(){
  root.querySelector('[data-kb-fast]').hidden=!!kbState.query||!!name;
 }
 function kbAction(a){
- if(a.action==='connect')return '<button class="kd-cta" type="button" data-open-connect>Открыть мастер подключения</button>';
+ const wizard='<button class="kd-cta" type="button" data-open-connect>Открыть мастер подключения</button>';
+ if(a.action==='connect')return wizard;
  const labels={support:'Открыть поддержку',connection:'Проверить подключение',telegram:'Перейти к боту',profile:'Мой профиль',billing:'Подписка и баланс',plugins:'Каталог плагинов','proxy-shop':'Открыть прокси',orders:'Открыть заказы',events:'Центр событий',lots:'Лоты и товары',analytics:'Аналитика','store-tools':'Автоматизация',dashboard:'На главную'};
  const target=a.action==='plugin'?'plugins/'+a.plugin:a.action;
+ if(a.id==='telegram'||a.id==='proxy'){
+  return `<div class="kd-actions">${wizard}<button type="button" data-view-link="${target}">${labels[a.action]} ${kbIcon('chevron')}</button></div>`;
+ }
  return `<button class="kd-cta" type="button" data-view-link="${target}">${a.plugin?'Открыть плагин':labels[a.action]} ${kbIcon('chevron')}</button>`;
 }
 function kbText(list){
@@ -331,7 +411,7 @@ function kbOpen(id,{updateUrl=true,focus=true}={}){
   <p data-kb-copy-status role="status" aria-live="polite"></p><input data-kb-share-link readonly aria-label="Ссылка на инструкцию" hidden>
   <div class="kd-reading">
    <header><span>${kbEscape(c.name)} · ${a.minutes} мин чтения</span>
-    <h2 tabindex="-1" data-kb-article-title>${kbEscape(a.title)}</h2><p>${kbEscape(a.summary)}</p></header>
+    <h2 tabindex="-1" data-kb-article-title>${kbEscape(a.title)}</h2><p>${kbEscape(a.summary)}</p>${kbGuideNav(a.id)}</header>
    <nav class="kd-toc" aria-label="Содержание статьи"><h3>В этой инструкции</h3>
     ${a.sections.map((s,i)=>`<button type="button" data-kb-section="${i}">${kbEscape(s.title)}</button>`).join('')}
    </nav>
@@ -357,7 +437,13 @@ function kbClose({focus=true,updateUrl=true}={}){
   const url=new URL(location.href);url.searchParams.delete('kb');history.replaceState(null,'',url.href);
  }
  kbRenderList();
- if(focus)(root.querySelector(`[data-kb-results] [data-kb-open="${previous}"]`)||root.querySelector('[data-kb-search]'))?.focus();
+ const origin=kbState.origin;
+ kbState.origin=null;
+ if(focus){
+  const back=origin?.isConnected && !origin.closest('[hidden]') ? origin :
+   root.querySelector(`[data-kb-results] [data-kb-open="${previous}"]`)||root.querySelector('[data-kb-search]');
+  back?.focus();
+ }
 }
 function kbActiveSection(root){
  const sections=root.querySelectorAll('.kd-reading article section');
@@ -395,6 +481,7 @@ function kbInit(){
   new MutationObserver(()=>{
    const url=new URL(location.href);
    if(root.hidden&&url.hash!=='#guide'&&url.searchParams.has('kb')){
+    root.querySelectorAll('video').forEach(video=>video.pause());
     url.searchParams.delete('kb');
     history.replaceState(history.state,'',url.href);
    }else if(!root.hidden&&kbState.article&&!url.searchParams.has('kb')){
@@ -414,7 +501,16 @@ function kbInit(){
  });
  root.addEventListener('click',event=>{
   const find=s=>event.target.closest(s);
-  const open=find('[data-kb-open]');if(open){kbOpen(open.dataset.kbOpen);return;}
+  const open=find('[data-kb-open]');
+  if(open){
+   if(!kbState.article)kbState.origin=open;
+   if(kbOpen(open.dataset.kbOpen) && open.dataset.kbPart){
+    const target=root.querySelector('#kb-section-'+open.dataset.kbPart);
+    target?.scrollIntoView?.({block:'start'});
+    target?.querySelector('h3')?.focus({preventScroll:true});
+   }
+   return;
+  }
   if(find('[data-kb-back]')){kbClose();return;}
   if(find('[data-kb-copy]')){kbCopy();return;}
   if(find('[data-kb-download]')){kbDownload();return;}

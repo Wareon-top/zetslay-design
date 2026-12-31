@@ -82,6 +82,42 @@ test('every plugin has one guide, one working illustration and an explicit desti
   assert.ok(app.run('kbAction(a)').includes('data-view-link="plugins/'+a.plugin+'"'),a.id);
  }
 });
+test('seller searches from the onboarding audit rank the intended guide first',()=>{
+ const app=harness();
+ const queries={
+  connect:['как подключить магазин'],telegram:['бот','BotFather','токен','где взять токен','пароль бота','ботфазер'],
+  'bot-help':['код не приходит','не работает бот'],'golden-key':['ключ','голден кей','golden_key'],
+  'golden-key-iphone':['айфон','на айфоне','iphnoe'],'golden-key-android':['андроид','andriod'],
+  proxy:['купить прокси','прокси','свой прокси','прокис'],
+  'connection-errors':['ошибка 502','не подключается'],starvell:['Starvell','старвелл'],sync:['не вижу заказы']
+ };
+ for(const [id,words] of Object.entries(queries)){
+  for(const word of words)assert.equal(app.search(word)[0]?.id,id,word);
+ }
+ assert.equal(app.search('андроид','billing').length,0);
+ assert.equal(app.search('ошибка 502','plugins').length,0);
+});
+test('device links, static screenshots and captioned videos are bounded to the guide',()=>{
+ const app=harness();
+ app.run("kbOpen('golden-key-android')");
+ const html=app.node('[data-kb-reader]').innerHTML;
+ assert.match(html,/data-kb-open="golden-key-android" aria-current="page"/);
+ assert.match(html,/https:\/\/youtu.be\/EHlRSF1kd84/);
+ for(const [key,[file]] of Object.entries(app.run('kbFigures'))){
+  const [id,index]=key.split(':');
+  app.run("kbOpen('"+id+"')");
+  const markup=app.node('[data-kb-reader]').innerHTML;
+  assert.ok(markup.includes('id="kb-section-'+index+'"')&&markup.includes('assets/guide/'+file));
+  assert.ok(readFileSync(new URL('assets/guide/'+file,import.meta.url)).length);
+ }
+ assert.equal(app.run("kbMedia(['../outside.png','title'])"),'');
+ assert.equal(app.run("kbMedia(['demo.mp4','title'])"),'');
+ assert.equal(app.run("kbMedia(['https://external.org/demo.mp4','title','demo.vtt'])"),'');
+ const video=app.run("kbMedia(['demo.mp4','<script>','demo.vtt'])");
+ assert.match(video,/controls playsinline preload="none"/);
+ assert.match(video,/kind="captions"/);
+ assert.doesNotMatch(video,/autoplay|<script>/);
+});
 test('support queries and filtered exports work without session data',()=>{
  const app=harness({href:'https://zetslay.pro/app/?session=PRIVATE#guide'});
  for(const [query,id] of [['не могу купить прокси','proxy'],['почему не приходят деньги','topup'],['массовая витрина','kosell-rent'],['не получается привязать бота','telegram']]){

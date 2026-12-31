@@ -44,6 +44,16 @@ with sync_playwright() as pw:
     nav=root.locator('[data-kb-categories]')
     assert nav.bounding_box()['y']<530,nav.bounding_box()
     screenshot('home')
+    root.locator('.kd-start [data-kb-part="1"]').click()
+    assert p.evaluate("document.activeElement.textContent")=='Завершите привязку'
+    root.locator('#kb-section-1 summary').click()
+    root.locator('#kb-section-1 img').evaluate('image=>image.decode()')
+    root.locator('[data-kb-back]').click()
+    assert p.evaluate("document.activeElement.dataset.kbPart")=='1'
+    root.locator('.kd-start [data-kb-open="golden-key"]').click()
+    root.locator('.kd-devices [data-kb-open="golden-key-iphone"]').click()
+    assert root.locator('.kd-devices [aria-current=page]').inner_text()=='iPhone'
+    root.locator('[data-kb-back]').click()
     field=root.locator('[data-kb-search]')
     field.fill('массовая витрина')
     root.locator('[data-kb-results] [data-kb-open=kosell-rent]').click()
@@ -58,7 +68,7 @@ with sync_playwright() as pw:
     assert 'telegram.notify' in info.value.path().read_text(encoding='utf8')
     p.set_viewport_size(dict(width=390,height=844))
     root.locator('[data-kb-picker]').select_option('all')
-    assert root.locator('[data-kb-count]').inner_text()=='43'
+    assert root.locator('[data-kb-count]').inner_text()=='44'
     p.evaluate('window.scrollTo(0,0)')
     p.wait_for_timeout(400)
     screenshot('mobile')
@@ -82,7 +92,7 @@ with sync_playwright() as pw:
     assert 'Golden Key' in root.locator('[data-kb-article-title]').inner_text()
     root.locator('[data-kb-back]').click()
     field.fill('PROXY_TIMEOUT')
-    root.locator('[data-kb-open=connection-errors]').first.click()
+    root.locator('[data-kb-results] [data-kb-open=connection-errors]').click()
     p.go_back()
     root.locator('[data-kb-library]').wait_for()
     assert field.input_value()=='PROXY_TIMEOUT'
