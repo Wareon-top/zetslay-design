@@ -14,7 +14,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node --test app/knowledge-base.test.mjs app/service-access-policy.test.mjs
+      - run: node --test app/knowledge-base.test.mjs app/service-access-policy.test.mjs app/funpay-learning.test.mjs
       - run: python3 deploy/stage-knowledge-base-essential.test.py
       - run: bash -n deploy/update-knowledge-base-essential.sh
       - run: node scripts/validate-project.mjs

@@ -1631,6 +1631,10 @@ function renderConnectionWizard() {
   const planRequired = onboarding?.state === 'plan_required' || (!onboarding && !connectionStatus);
   const linkCode = validConnectionCode();
   const initialStep = wizardInitialStep();
+  if (!modal.hidden && !connectionBusy && onboarding && connectionStep === initialStep &&
+      onboarding.state !== 'connected_read_only') {
+    window.ZetSlayLearning?.wizard(initialStep, planRequired);
+  }
   const configuredBot = Boolean(onboarding?.telegram?.botConfigured);
   const linkedBot = Boolean(onboarding?.telegram?.linked);
   const botName = onboarding?.telegram?.bot?.username;
@@ -1860,20 +1864,20 @@ async function advanceConnectionWizard() {
       : password.length < 12 || password.length > 256 || !/[a-zа-я]/i.test(password) || !/[0-9]/.test(password)
         ? 'Пароль должен содержать от 12 до 256 символов, буквы и цифры.'
         : !confirmPassword ? 'Повторите новый пароль.' : password !== confirmPassword ? 'Пароли не совпадают.' : '';
-    if (error) { connectionError = error; const node = modal.querySelector('[data-connect-error]'); if (node) { node.textContent = error; node.hidden = false; } return; }
+    if (error) { window.ZetSlayLearning?.error(); connectionError = error; const node = modal.querySelector('[data-connect-error]'); if (node) { node.textContent = error; node.hidden = false; } return; }
     submittedPassword = { password, confirmPassword };
   }
   if (connectionStep === 0 && !planRequired) {
     submittedValue = modal.querySelector('input[name="botToken"]')?.value;
-    if (!submittedValue) { showToast('Введите Bot Token от @BotFather'); return; }
+    if (!submittedValue) { window.ZetSlayLearning?.error(); showToast('Введите Bot Token от @BotFather'); return; }
   }
   if (connectionStep === 2) {
     submittedValue = modal.querySelector('input[name="goldenKey"]')?.value;
-    if (!submittedValue) { showToast('Введите Golden Key'); return; }
+    if (!submittedValue) { window.ZetSlayLearning?.error(); showToast('Введите Golden Key'); return; }
   }
   if (connectionStep === 3) {
     submittedValue = modal.querySelector('input[name="proxyUrl"]')?.value;
-    if (!submittedValue) { showToast('Введите host:port:login:password или полный URL прокси с портом'); return; }
+    if (!submittedValue) { window.ZetSlayLearning?.error(); showToast('Введите host:port:login:password или полный URL прокси с портом'); return; }
   }
   connectionError = '';
   connectionBusy = true;
@@ -1938,6 +1942,7 @@ async function advanceConnectionWizard() {
       showToast('Прокси закреплён', 'success');
     } else if (connectionStep === 4) {
       state.onboarding = await request('/api/v1/onboarding/funpay/preflight', { method: 'POST', authenticated: true, body: {} });
+      if (state.onboarding?.state === 'connected_read_only') window.ZetSlayLearning?.connected();
       await loadStoreFleet();
       let contentLoaded = true;
       try { await syncStoreContent({ silent: true }); } catch { contentLoaded = false; }
@@ -1949,6 +1954,7 @@ async function advanceConnectionWizard() {
     showToast(`Шаг ${connectionStep + 1} из 5`, 'success');
   } catch (error) {
     if (!currentScope()) return;
+    window.ZetSlayLearning?.error();
     connectionError = humanError(error);
     showToast(connectionError, 'error');
   } finally {

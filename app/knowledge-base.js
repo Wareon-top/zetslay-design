@@ -326,6 +326,7 @@ function kbPlayLesson(button){
   panel.innerHTML=kbMedia(['fp-'+slug+'.mp4',label+(slug==='full'?' · Учебный пример. Главы можно выбирать под видео.':button.dataset.kbLesson<2?' · Telegram Web показан на учебном примере.':' · Учебный пример.'),'fp-'+slug+'.vtt']);
  }
  const player=panel.querySelector('video');
+ window.ZetSlayLearning?.video(player,button.dataset.kbLesson);
  if(slug==='full'&&!panel.querySelector('.kw-chapters')){
   const chapters=document.createElement('div');
   chapters.className='kw-chapters';
@@ -539,7 +540,7 @@ function kbDownload(article){
  const a=document.createElement('a');a.href=file;a.download='ZetSlay-'+(article?.id||kbState.category)+'.txt';
  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(file),2000);
 }
-function kbOpen(id,{updateUrl=true,focus=true,device,step,replace=false}={}){
+function kbOpen(id,{updateUrl=true,focus=true,device,step,replace=false,part,film=false}={}){
  let a=kbById.get(id);
  const root=document.querySelector('[data-knowledge-base]');
  if(!a||!root)return false;
@@ -570,6 +571,9 @@ function kbOpen(id,{updateUrl=true,focus=true,device,step,replace=false}={}){
    <article>${a.sections.map(kbSectionMarkup).join('')}<footer>${kbAction(a)}</footer></article>
   </div>`}
   <section class="kd-group"><h3>Читайте также</h3><div class="kd-stack">${a.related.map(k=>kbById.get(k)).filter(Boolean).map(kbCard).join('')}</div></section>`;
+ const helpStep=id==='connect'?kbState.step:id==='telegram'?(part==='1'?1:0):
+   kbDevices.some(([slug])=>slug===id)?2:id==='proxy'?3:id==='connection-errors'?4:null;
+ window.ZetSlayLearning?.guide(film?null:helpStep,reader);
  if(typeof requestAnimationFrame==='function')requestAnimationFrame(()=>kbActiveSection(root));
  if(updateUrl){
   const method=!replace&&history.pushState?'pushState':'replaceState';
@@ -655,7 +659,7 @@ function kbInit(){
  root.addEventListener('click',event=>{
   const find=s=>event.target.closest(s);
   if(find('[data-kb-film]')){
-   if(kbOpen('connect')){
+   if(kbOpen('connect',{film:true})){
     const button=root.querySelector('[data-kb-lesson="full"]');
     button.focus({preventScroll:true});
     kbPlayLesson(button);
@@ -684,7 +688,7 @@ function kbInit(){
   if(open){
    if(!kbState.article)kbState.origin=open;
    const article=open.dataset.kbDeviceKey!==undefined?kbPlatforms[kbPickDevice()].key:open.dataset.kbOpen;
-   if(kbOpen(article,{device:open.dataset.kbDevice,step:open.dataset.kbStep}) && open.dataset.kbPart){
+   if(kbOpen(article,{device:open.dataset.kbDevice,step:open.dataset.kbStep,part:open.dataset.kbPart}) && open.dataset.kbPart){
     const target=root.querySelector('#kb-section-'+open.dataset.kbPart);
     target?.scrollIntoView?.({block:'start'});
     target?.querySelector('h3')?.focus({preventScroll:true});
