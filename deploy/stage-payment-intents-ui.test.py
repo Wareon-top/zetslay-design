@@ -1,6 +1,7 @@
 from pathlib import Path
 import importlib.util
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -13,13 +14,21 @@ spec.loader.exec_module(m)
 
 
 class PaymentStageTests(unittest.TestCase):
+    def payment_fixture(self, html):
+        # JS and CSS can be released independently. Leave all other cache keys intact.
+        for asset, version in [('payments.js', 'live-wallet-script'), ('payments.css', 'live-wallet-style')]:
+            pattern = r'("' + re.escape(asset) + r'\?v=)[\w-]+(")'
+            html, count = re.subn(pattern, lambda match: match[1] + version + match[2], html)
+            self.assertEqual(count, 1, asset)
+        expected = html.replace('live-wallet-script', m.VERSION).replace('live-wallet-style', m.VERSION)
+        return html, expected
+
     def test_only_payment_versions_and_assets_change(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            html = (ROOT / 'app/index.html').read_text().replace('20261024-payment-intents', 'live-payment-version') + '\n<!-- VPS CUSTOM -->'
+            html, expected = self.payment_fixture((ROOT / 'app/index.html').read_text() + '\n<!-- VPS CUSTOM -->')
             (root / 'index.html').write_text(html)
             m.stage(root, ROOT / 'app', root / 'out')
-            expected = html.replace('live-payment-version', m.VERSION)
             self.assertEqual((root / 'out/index.html').read_text(), expected)
             self.assertFalse((root / 'out/app.js').exists())
             m.stage(root / 'out', ROOT / 'app', root / 'again')
@@ -49,7 +58,7 @@ class PaymentStageTests(unittest.TestCase):
             git('init', '-q');git('add', '.')
             git('-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '-qm', 'fixture')
             revision = git('rev-parse', 'HEAD')
-            original = (root / 'app/index.html').read_text().replace(m.VERSION, 'current-live-version')
+            original, expected = self.payment_fixture((root / 'app/index.html').read_text())
             (root / 'app/index.html').write_text(original)
             (root / 'app/payments.js').write_text('// PREVIOUS PAYMENT UI')
             (root / 'app/app.js').write_text('// LIVE BOT CONNECTION FIXES')
@@ -65,7 +74,7 @@ class PaymentStageTests(unittest.TestCase):
             self.assertEqual((root / 'app/payments.js').read_text(), '// PREVIOUS PAYMENT UI')
             env['PATH'] = os.environ['PATH']
             subprocess.run(['bash', str(ROOT / 'deploy/update-payment-intents-ui.sh')], env=env, check=True, capture_output=True)
-            self.assertEqual((root / 'app/index.html').read_text(), original.replace('current-live-version', m.VERSION))
+            self.assertEqual((root / 'app/index.html').read_text(), expected)
             self.assertEqual((root / 'app/app.js').read_text(), '// LIVE BOT CONNECTION FIXES')
             self.assertTrue(all((root / 'app' / name).stat().st_mode & 0o777 == 0o644 for name in m.ASSETS))
             self.assertTrue(all(p.stat().st_mode & 0o777 == 0o600 for p in root.glob('*.tar.gz')))
