@@ -1,4 +1,4 @@
-import unittest,tempfile,shutil,importlib.util,subprocess,os,json,copy
+import re,unittest,tempfile,shutil,importlib.util,subprocess,os,json,copy
 from contextlib import contextmanager
 from pathlib import Path
 REPO=Path(__file__).parents[1].resolve();spec=importlib.util.spec_from_file_location('stage',REPO/'deploy/stage-tariff-catalog.py');m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
@@ -20,10 +20,11 @@ class StageTest(unittest.TestCase):
    local=Path(d)/'local';shutil.copytree(REPO,local,ignore=shutil.ignore_patterns('.git','node_modules','__pycache__'));out=Path(d)/'out';again=Path(d)/'again';p=local/'app/index.html';p.write_text(p.read_text().replace('</body>','<p>LOCAL CABINET</p></body>'));p=local/'index.html';p.write_text(p.read_text().replace('</body>','<p>LOCAL LANDING</p></body>'))
    for name in ['landing-pricing.css','app/billing-pricing.css']:
     p=local/name;p.write_text(p.read_text().replace(m.MARKER,'/* LOCAL PRICING COLORS */\n'+m.MARKER))
+   refresh,=re.findall(r'src="auto-refresh\.js\?v=[\w-]+"',(local/'app/index.html').read_text())
    m.stage(local,REPO,out);m.stage(out,REPO,again)
    for p in out.rglob('*'):
     if p.is_file():self.assertEqual(p.read_bytes(),(again/p.relative_to(out)).read_bytes())
-   self.assertIn('LOCAL CABINET',(out/'app/index.html').read_text());self.assertIn('LOCAL LANDING',(out/'index.html').read_text());self.assertIn('auto-refresh.js?v=20261016-background-snapshots',(out/'app/index.html').read_text());self.assertIn('/* LOCAL PRICING COLORS */',(out/'landing-pricing.css').read_text());self.assertFalse((out/'app/app.js').exists());self.assertFalse((out/'app/payments.js').exists())
+   self.assertIn('LOCAL CABINET',(out/'app/index.html').read_text());self.assertIn('LOCAL LANDING',(out/'index.html').read_text());self.assertEqual(re.findall(r'src="auto-refresh\.js\?v=[\w-]+"',(out/'app/index.html').read_text()),[refresh]);self.assertIn('/* LOCAL PRICING COLORS */',(out/'landing-pricing.css').read_text());self.assertFalse((out/'app/app.js').exists());self.assertFalse((out/'app/payments.js').exists())
  def test_duplicate_sections_fail_without_changes(self):
   with tempfile.TemporaryDirectory() as d:
    local=Path(d)/'local';(local/'app').mkdir(parents=True);(local/'index.html').write_text((REPO/'index.html').read_text()+'<section id="tariffs"></section>');(local/'app/index.html').write_text((REPO/'app/index.html').read_text());out=Path(d)/'out'

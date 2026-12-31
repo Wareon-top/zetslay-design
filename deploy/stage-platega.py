@@ -30,10 +30,13 @@ def stage(local,incoming,out):
  for name in ASSETS:files[name]=(incoming/name).read_text()
  for p in sorted((incoming/'legal').rglob('*')):
   if p.is_file() and p.suffix in ['.html','.json']:
-   name=str(p.relative_to(incoming));prior=local/name
+   name=p.relative_to(incoming).as_posix();prior=local/name
    if '/archive/' in name and prior.exists():require(prior.read_bytes()==p.read_bytes(),'Нельзя перезаписать архив юридической редакции.')
-   files[name]=p.read_text()
- for name,text in files.items():p=out/name;p.parent.mkdir(parents=True,exist_ok=True);p.write_text(text)
+   files[name]=p.read_bytes()
+ for name,value in files.items():
+  p=out/name;p.parent.mkdir(parents=True,exist_ok=True)
+  if isinstance(value,bytes):p.write_bytes(value)
+  else:p.write_text(value)
 if __name__=='__main__':
  try:stage(*sys.argv[1:])
  except (OSError,ValueError,AssertionError) as error:raise SystemExit(str(error))

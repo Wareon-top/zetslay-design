@@ -57,7 +57,23 @@ class LaunchStageTests(unittest.TestCase):
   self.assertFalse((p/'out').exists())
  def test_new_registration_controls_cannot_be_replaced_by_historical_auth_patch(self):
   p,local,inc=self.fixture(legacy=False)
-  before=(local/'app/app.js').read_bytes()
+  # Preserve the registration controls from 43a89e5 even when the current UI changes.
+  runtime=local/'app/app.js'
+  marker="  const intro = document.querySelector('.auth-intro');"
+  text=runtime.read_text()
+  self.assertEqual(text.count(marker),1)
+  controls="""  const ageRow = document.querySelector('[data-auth-age-row]');
+  const ageInput = ageRow?.querySelector('input');
+  const registering = authState.mode === 'register';
+  if (ageRow && ageInput) {
+    ageRow.hidden = !registering;
+    ageInput.disabled = !registering;
+    ageInput.required = registering;
+    ageInput.checked = false;
+  }
+"""
+  runtime.write_text(text.replace(marker,controls+marker,1))
+  before=runtime.read_bytes()
   self.assertIn(b'data-auth-age-row',before)
   with self.assertRaisesRegex(ValueError,'setAuthMode'):m.stage(local,inc,p/'out')
   self.assertEqual((local/'app/app.js').read_bytes(),before)

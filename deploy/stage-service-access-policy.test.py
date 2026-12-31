@@ -14,8 +14,13 @@ class StageTests(unittest.TestCase):
  def test_patches_only_two_legacy_app_locations(self):
   with tempfile.TemporaryDirectory() as d:
    root=Path(d);local=self.local(root);text=(local/'app/app.js').read_text()
-   for old,new in m.APP_EDITS:text=text.replace(new,old)
+   self.assertEqual(text.count(m.STEP_NOTE),1)
+   text=text.replace(m.STEP_NOTE,m.APP_EDITS[1][1])
+   for old,new in m.APP_EDITS:
+    self.assertEqual(text.count(new),1)
+    text=text.replace(new,old)
    text+='\n// KEEP_LOCAL_APP_CHANGE\n';(local/'app/app.js').write_text(text);m.stage(local,REPO,root/'out');result=(root/'out/app/app.js').read_text()
+   for old,new in m.APP_EDITS:self.assertEqual(result.count(new),1)
    self.assertIn('KEEP_LOCAL_APP_CHANGE',result);self.assertIn('data-connection-subscription-note',result)
  def test_unknown_app_is_rejected_without_output(self):
   with tempfile.TemporaryDirectory() as d:

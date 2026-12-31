@@ -12,9 +12,11 @@ class FinancialStageTests(unittest.TestCase):
   return local,incoming
  def test_preserves_local_modules_and_stages_idempotently(self):
   with tempfile.TemporaryDirectory() as d:
-   root=Path(d);local,incoming=self.fixture(root);out=root/'out';again=root/'again';m.stage(local,incoming,out);m.stage(out,incoming,again)
+   root=Path(d);local,incoming=self.fixture(root);out=root/'out';again=root/'again'
+   orders,=re.findall(r'src="orders\.js\?v=[\w-]+"',(local/'index.html').read_text())
+   m.stage(local,incoming,out);m.stage(out,incoming,again)
    for name in ['app.js','index.html','subscription-access.js']:self.assertEqual((out/name).read_bytes(),(again/name).read_bytes())
-   self.assertEqual((local/'app.js').read_bytes(),(out/'app.js').read_bytes());html=(out/'index.html').read_text();self.assertEqual(html.count('data-finance-workspace'),1);self.assertIn('orders.js?v=20261015-orders-periods',html);self.assertIn("'finance']",(out/'subscription-access.js').read_text())
+   self.assertEqual((local/'app.js').read_bytes(),(out/'app.js').read_bytes());html=(out/'index.html').read_text();self.assertEqual(html.count('data-finance-workspace'),1);self.assertEqual(re.findall(r'src="orders\.js\?v=[\w-]+"',html),[orders]);self.assertIn("'finance']",(out/'subscription-access.js').read_text())
  def test_unknown_layout_rejected_before_writing(self):
   with tempfile.TemporaryDirectory() as d:
    root=Path(d);local,incoming=self.fixture(root);(local/'index.html').write_text('<body>Unknown</body>')

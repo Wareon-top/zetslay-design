@@ -21,7 +21,9 @@ class MessagesStageTests(unittest.TestCase):
         self.source = self.source.replace(module.SYNC_WRAPPER + '\n\n' + module.READ_HEADER, module.SYNC_HEADER)
         self.source += '\n// Local VPS connector, auth and admin customization.\n'
         (self.local / 'app.js').write_text(self.source)
-        self.html = (ROOT / 'app/index.html').read_text().replace('https://api.zetslay.pro', 'https://api.custom.test').replace('styles.css?v=20261003-overview', 'styles.css?v=local-brand')
+        self.html = (ROOT / 'app/index.html').read_text().replace('https://api.zetslay.pro', 'https://api.custom.test')
+        self.html, count = re.subn(r'href="styles\.css\?v=[\w-]+"', 'href="styles.css?v=local-brand"', self.html)
+        self.assertEqual(count, 1)
         (self.local / 'index.html').write_text(self.html)
         (self.local / 'overview.js').write_text('local overview asset')
 
@@ -47,8 +49,15 @@ class MessagesStageTests(unittest.TestCase):
         a, b = module.region(self.html)
         c, d = module.region(html)
         strip_assets = lambda value: re.sub(r'^.*messages\.(?:css|js).*\n', '', re.sub(r'(src="app\.js\?v=)[A-Za-z0-9_-]+', r'\1PRESERVED', value), flags=re.M)
+        # The installer owns the action script revision too. Check its exact value and position.
+        actions = 'src="messages-actions.js?v=20261014-messages-workspace"'
+        self.assertEqual(html.count('src="messages-actions.js'), 1)
+        self.assertIn(actions, html)
+        self.assertLess(html.index('src="app.js'), html.index(actions))
+        expected_tail, count = re.subn(r'src="messages-actions\.js\?v=[\w-]+"', actions, self.html[b:])
+        self.assertEqual(count, 1)
         self.assertEqual(strip_assets(self.html[:a]), strip_assets(html[:c]))
-        self.assertEqual(strip_assets(self.html[b:]), strip_assets(html[d:]))
+        self.assertEqual(strip_assets(expected_tail), strip_assets(html[d:]))
         self.assertIn('https://api.custom.test', html)
         self.assertIn('styles.css?v=local-brand', html)
         self.assertEqual((self.out / 'overview.js').read_text(), 'local overview asset')
@@ -57,7 +66,7 @@ class MessagesStageTests(unittest.TestCase):
         self.stage()
         second = self.path / 'second'
         module.stage(self.out, ROOT / 'app', second)
-        for file in ['app.js', 'index.html', 'messages.js', 'messages.css', 'messages.test.mjs']:
+        for file in ['app.js', 'index.html', 'messages.js', 'messages.css', 'messages-actions.js', 'messages.test.mjs']:
             self.assertEqual((self.out / file).read_bytes(), (second / file).read_bytes())
         html = (second / 'index.html').read_text()
         self.assertEqual(html.count('src="messages.js'), 1)

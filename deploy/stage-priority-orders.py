@@ -9,10 +9,18 @@ def stage(local,incoming,out):
  local,incoming,out=map(Path,[local,incoming,out]);page=(local/'plugin-page.js').read_text();rarity=(local/'plugin-rarity.js').read_text();html=(local/'index.html').read_text()
  for s in [page,rarity,html]:require(not re.search(r'^(<<<<<<<|=======|>>>>>>>)',s,re.M),'Маркеры конфликта.')
  marker='    </div><aside class="plugin-page-sidebar"';require(page.count(marker)==1,'Не найдена точка настроек плагина.')
+ # The current cabinet renders the description supplied by the catalogue.
+ description='<div class="plugin-page-description">${formatPluginDescription(plugin.description)}</div>'
+ require(page.count(description)<=1,'Дублируется описание плагина.')
+ modern=description in page
+ if modern:
+  marker="      ${plugin.id === 'zetslay.confirm-reminder' && typeof reminderSettingsMarkup === 'function' ? reminderSettingsMarkup(plugin) : ''}"
+  require(page.count(marker)==1,'Не подтверждён порядок настроек плагинов.')
  if HOOK not in page:require('prioritySettingsMarkup' not in page,'Неизвестная интеграция плагина.');page=page.replace(marker,HOOK+marker,1)
  require(page.count(HOOK)==1,'Дублируются настройки.')
  marker="${['zetslay.robux-relay'"
- if CONTEXT not in page:require(page.count(marker)==1,'Не найдена точка описания.');page=page.replace(marker,'${'+CONTEXT+"['zetslay.robux-relay'",1)
+ if modern:require(CONTEXT not in page and marker not in page,'Смешанные версии описания.')
+ elif CONTEXT not in page:require(page.count(marker)==1,'Не найдена точка описания.');page=page.replace(marker,'${'+CONTEXT+"['zetslay.robux-relay'",1)
  marker="  'zetslay.confirm-reminder':'common',"
  if "'zetslay.priority-orders':'common'" not in rarity:require(rarity.count(marker)==1,'Не найдена таблица редкостей.');rarity=rarity.replace(marker,"  'zetslay.priority-orders':'common',\n"+marker,1)
  for asset in ['priority-orders.js','priority-orders.css']:

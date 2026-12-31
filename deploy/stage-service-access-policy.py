@@ -3,6 +3,10 @@ import re,sys,importlib.util,json
 VERSION='20261015-service-access'
 MODULES=['plugin-purchase-options.js','plugin-purchase-options.css','subscription-access.js','knowledge-base.js','learning.js','billing.js']
 APP_EDITS=[("PLAN_REQUIRED: 'Для этого действия нужен активный тариф.'", "PLAN_REQUIRED: 'Нужен активный тариф или пробный период, даже для плагинов, купленных навсегда.'"), ("  if (body) body.innerHTML = pages[connectionStep] || pages.at(-1);", "  if (body) body.innerHTML = (pages[connectionStep] || pages.at(-1)) + '<p class=\"connect-helper\" data-connection-subscription-note>Для подключения, синхронизации и работы плагинов нужен активный тариф или пробный период. Бессрочная покупка плагина не заменяет подписку.</p>';")]
+STEP_NOTE="""  const note = connectionStep === 0 && !planRequired && !configuredBot
+    ? 'Дальше понадобятся Golden Key и прокси. Можно использовать свой. В ZetSlay прокси оплачивается отдельно.'
+    : 'Для работы нужен активный тариф или пробный период. Бессрочная покупка плагина не заменяет подписку.';
+  if (body) body.innerHTML = (pages[connectionStep] || pages.at(-1)) + `<p class="connect-helper" data-connection-subscription-note>${note}</p>`;"""
 def require(value,message):
  if not value:raise ValueError(message+' Файлы не изменены.')
 def load(path,name):
@@ -15,6 +19,9 @@ def stage(local,incoming,out):
  source=(local/'app/app.js').read_text();html=(local/'app/index.html').read_text();landing=(local/'index.html').read_text()
  for text in [source,html,landing]:require(not re.search(r'^(<<<<<<<|=======|>>>>>>>)',text,re.M),'Конфликт исходных файлов.')
  for old,new in APP_EDITS:
+  if 'data-connection-subscription-note' in new and STEP_NOTE in source:
+   require(source.count(STEP_NOTE)==1 and source.count('data-connection-subscription-note')==1 and old not in source,'Неоднозначная интеграция мастера.')
+   continue
   if new not in source:require(source.count(old)==1,'Не подтверждён мастер подключения.');source=source.replace(old,new,1)
   require(source.count(new)==1,'Неоднозначная интеграция мастера.')
  files['app/app.js']=source

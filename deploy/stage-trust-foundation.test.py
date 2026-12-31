@@ -29,7 +29,9 @@ class TrustUiTests(unittest.TestCase):
     if mode=='size':manifest['accountSecurityReplacement']['sourceBytes']+=1
     if mode=='target':manifest['accountSecurityReplacement']['targetSha256']='0'*64
     (incoming/'trust-ui-manifest.json').write_text(json.dumps(manifest))
-    for name in manifest['assets']:(incoming/name).write_bytes((project/name).read_bytes())
+    for name in manifest['assets']:
+     source='landing-security.20261028.css' if name=='landing-security.css' else name
+     (incoming/name).write_bytes((project/source).read_bytes())
     if manifest.get('landingSecurityFragment'):
      name=manifest['landingSecurityFragment']['file'];(incoming/name).write_bytes((project/name).read_bytes())
     (local/'app/account-security.js').write_bytes(original)
@@ -56,7 +58,9 @@ class TrustUiTests(unittest.TestCase):
     with self.subTest(revision=revision,sha=sha(variant)),tempfile.TemporaryDirectory() as tmp:
      root=Path(tmp);local,incoming,a,b=self.fixture(root)
      (incoming/'trust-ui-manifest.json').write_text(json.dumps(manifest))
-     for name in manifest['assets']:(incoming/name).write_bytes((project/name).read_bytes())
+     for name in manifest['assets']:
+      source='landing-security.20261028.css' if name=='landing-security.css' else name
+      (incoming/name).write_bytes((project/source).read_bytes())
      if manifest.get('landingSecurityFragment'):
       name=manifest['landingSecurityFragment']['file'];(incoming/name).write_bytes((project/name).read_bytes())
      (local/'app/account-security.js').write_bytes(variant)

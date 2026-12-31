@@ -28,8 +28,13 @@ for file in "${files[@]}";do
 done
 for file in landing-security.html landing-security.css deploy/landing-security-manifest.json deploy/stage-landing-security.py;do
  target="$work/incoming/$(basename "$file")"
- git show "$revision:$file" > "$target"
- [ "$(git hash-object "$target")" = "$(git rev-parse "$revision:$file")" ] || exit 1
+ source_file=$file
+ # The unversioned stylesheet belongs to an older, incompatible landing section.
+ if [ "$file" = landing-security.css ] && git cat-file -e "$revision:landing-security.20261028.css" 2>/dev/null; then
+  source_file=landing-security.20261028.css
+ fi
+ git show "$revision:$source_file" > "$target"
+ [ "$(git hash-object "$target")" = "$(git rev-parse "$revision:$source_file")" ] || exit 1
 done
 python3 "$work/incoming/stage-landing-security.py" "$work/local" "$work/incoming" "$work/out"
 for file in "${files[@]}";do

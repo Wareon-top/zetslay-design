@@ -16,6 +16,18 @@ class StageTests(unittest.TestCase):
    root=Path(d);local=root/'local';out=root/'out';local.mkdir();source=Path(__file__).parents[1]/'app'
    (local/'index.html').write_bytes((source/'index.html').read_bytes());(local/'plugin-page.js').write_text((source/'plugin-page.js').read_text().replace(m.HOOK,'').replace(m.CONTEXT,''));(local/'plugin-rarity.js').write_text((source/'plugin-rarity.js').read_text().replace("  'zetslay.priority-orders':'common',\n",''))
    m.stage(local,source,out);self.assertEqual((out/'plugin-page.js').read_bytes(),(source/'plugin-page.js').read_bytes());self.assertEqual((out/'plugin-rarity.js').read_bytes(),(source/'plugin-rarity.js').read_bytes())
+ def test_legacy_inline_description_and_unknown_format(self):
+  with tempfile.TemporaryDirectory() as d:
+   root=Path(d);local=root/'local';out=root/'out';local.mkdir();source=Path(__file__).parents[1]/'app'
+   for n in ['index.html','plugin-rarity.js']:(local/n).write_bytes((source/n).read_bytes())
+   old="${['zetslay.robux-relay'].includes(plugin.id) ? 'relay' : 'other'}"
+   page=local/'plugin-page.js'
+   page.write_text('    </div><aside class="plugin-page-sidebar">unknown')
+   with self.assertRaises(ValueError):m.stage(local,source,out)
+   self.assertFalse(out.exists())
+   page.write_text(page.read_text().replace('unknown',old))
+   m.stage(local,source,out)
+   self.assertEqual((out/'plugin-page.js').read_text(),m.HOOK+page.read_text().replace('${','${'+m.CONTEXT))
  def test_shell_installer_checks_staged_files_and_keeps_existing_app(self):
   with tempfile.TemporaryDirectory() as d:
    root=Path(d);site=root/'site';app=site/'app';app.mkdir(parents=True);backup=root/'backup';backup.mkdir();bin_dir=root/'bin';bin_dir.mkdir();repo=Path(__file__).parents[1].resolve()

@@ -7,7 +7,8 @@ class LandingSecurityTests(unittest.TestCase):
   local,incoming,out=[root/n for n in ['local','incoming','out']];local.mkdir();incoming.mkdir()
   original=b'<html>\r\n<head>PRIVATE_HEAD</head><body><main>VIDEO_BANNER PROXY_BANNER<section id="faq">FAQ</section></main><footer>PRIVATE_LEGAL</footer></body></html>\r\n'
   (local/'index.html').write_bytes(original)
-  for name in ['landing-security.html','landing-security.css']:(incoming/name).write_bytes((ROOT/name).read_bytes())
+  (incoming/'landing-security.html').write_bytes((ROOT/'landing-security.html').read_bytes())
+  (incoming/'landing-security.css').write_bytes((ROOT/m.CSS).read_bytes())
   (incoming/'landing-security-manifest.json').write_bytes((ROOT/'deploy/landing-security-manifest.json').read_bytes())
   return local,incoming,out,original
  def test_first_install_preserves_surrounding_bytes_and_is_idempotent(self):
@@ -39,7 +40,7 @@ class LandingSecurityTests(unittest.TestCase):
   for mode in ['install','preflight','rollback']:
    with self.subTest(mode=mode),tempfile.TemporaryDirectory() as d:
     root=Path(d);local,inc,out,original=self.fixture(root);repo=root/'site';repo.mkdir();(repo/'deploy').mkdir();backup=root/'backup';backup.mkdir()
-    for name in ['landing-security.html','landing-security.css']:(repo/name).write_bytes((ROOT/name).read_bytes())
+    for name in ['landing-security.html','landing-security.css',m.CSS]:(repo/name).write_bytes((ROOT/name).read_bytes())
     for name in ['stage-landing-security.py','landing-security-manifest.json']:(repo/'deploy'/name).write_bytes((ROOT/'deploy'/name).read_bytes())
     (repo/'index.html').write_bytes(original)
     (repo/'app').mkdir();(repo/'app/index.html').write_text('ACCOUNT_KEEP')
