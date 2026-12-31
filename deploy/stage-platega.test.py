@@ -31,6 +31,12 @@ class PaymentStageTest(unittest.TestCase):
    for name in ['landing-pricing.js','landing-pricing.css','subscription-plans.json']:shutil.copy2(REPO/name,local/name)
    git=bin_dir/'git';git.write_text('#!/usr/bin/env python3\nimport os,sys\nfrom pathlib import Path\nr=Path(os.environ["PAYMENT_FIXTURE_SOURCE"])\nif sys.argv[1]=="fetch":pass\nelif sys.argv[1]=="rev-parse":print("a"*40)\nelif sys.argv[1]=="show":print((r/sys.argv[2].split(":",1)[1]).read_text(),end="")\nelif sys.argv[1]=="ls-tree":\n for x in ["app","legal","deploy"]:\n  for p in sorted((r/x).rglob("*")):\n   if p.is_file() and p.suffix in [".js",".mjs",".css",".html",".json",".py"]:print(p.relative_to(r))\n print("subscription-plans.json")\nelse:sys.exit(2)\n');git.chmod(0o755)
    env={**os.environ,'PATH':str(bin_dir)+os.pathsep+os.environ['PATH'],'PAYMENT_FIXTURE_SOURCE':str(REPO),'ZETSLAY_SITE_DIR':str(local),'ZETSLAY_BACKUP_DIR':str(backup)}
+   receipt=Path('legal/publication.json')
+   archived=Path('legal/archive/2026-10-16-v1/publication.json')
+   self.assertEqual(json.loads((REPO/archived).read_text())['version'],'2026-10-16-v1')
+   (local/receipt).write_bytes((REPO/archived).read_bytes())
    run=subprocess.run(['bash',str(REPO/'deploy/update-platega-ui.sh')],env=env,capture_output=True,text=True)
-   self.assertEqual(run.returncode,0,run.stdout[-5000:]+run.stderr[-5000:]);self.assertEqual((local/'app/app.js').read_bytes(),original);self.assertEqual(len(list(backup.iterdir())),1);self.assertIn('2026-10-16-v1',(local/'legal/publication.json').read_text())
+   self.assertEqual(run.returncode,0,run.stdout[-5000:]+run.stderr[-5000:]);self.assertEqual((local/'app/app.js').read_bytes(),original);self.assertEqual(len(list(backup.iterdir())),1)
+   self.assertEqual((local/receipt).read_bytes(),(REPO/receipt).read_bytes())
+   self.assertEqual((local/archived).read_bytes(),(REPO/archived).read_bytes())
 if __name__=='__main__':unittest.main()
