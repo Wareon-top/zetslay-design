@@ -140,6 +140,33 @@ test('key shortcut picks the phone guide while the manual device choice stays av
   assert.equal(app.run('kbState.article'),'golden-key');
  }
 });
+test('each FunPay lesson loads on demand and has a complete local Russian caption track',()=>{
+ const app=harness();
+ const clips=app.run('kbClips');
+ assert.equal(clips.length,5);
+ for(const [index,[slug,,duration]] of clips.entries()){
+  app.click('[data-kb-open]',{kbOpen:'connect',kbStep:index+1});
+  const reader=app.node('[data-kb-reader]').innerHTML;
+  assert.ok(reader.includes('data-kb-lesson="'+index+'"'));
+  assert.doesNotMatch(reader,/<video|\.mp4|\.vtt/);
+  const src=new URL('assets/guide/fp-'+slug+'.mp4',import.meta.url);
+  const bytes=readFileSync(src);
+  assert.equal(bytes.toString('ascii',4,8),'ftyp');
+  assert.ok(bytes.indexOf('moov')>0&&bytes.indexOf('moov')<bytes.indexOf('mdat'));
+  const text=readFileSync(new URL('fp-'+slug+'.vtt',src),'utf8');
+  assert.match(text,/^WEBVTT/);
+  const cues=[...text.matchAll(/00:00:(\d+)\.000 --> 00:00:(\d+)\.000[^\n]*\n([^\n]+)/g)];
+  assert.ok(cues.length>=4);
+  let t=0;
+  for(const [,start,end,line] of cues){
+   assert.equal(Number(start),t);
+   assert.ok(Number(end)>t);
+   assert.match(line,/[а-яё]/i);
+   t=Number(end);
+  }
+  assert.equal(t,duration);
+ }
+});
 test('device links, static screenshots and captioned videos are bounded to the guide',()=>{
  const app=harness();
  app.run("kbOpen('golden-key-android')");

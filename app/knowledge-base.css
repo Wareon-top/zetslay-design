@@ -160,6 +160,15 @@
 .kd .kd-example img{display:block;width:min(100%,320px);height:auto;margin:14px auto;border-radius:12px}
 .kd .kd-clip video{width:100%;max-height:70vh;background:#101014;border-radius:12px}
 .kd .kd-clip figcaption{color:var(--kd-muted)}
+.kd .kw-lesson{margin:14px 0 8px;scroll-margin-block:86px 16px}
+.kd .kw-lesson [data-kb-lesson]{min-height:44px;background:#ff904518;color:var(--kd-accent);padding:10px 14px;border:1px solid #ff904535;border-radius:11px;font-size:14px;font-weight:600;gap:8px}
+.kd .kw-lesson [data-kb-lesson]:hover{background:#ff90452b}
+.kd .kw-lesson time{border-left:1px solid #ff90454d;padding-left:10px;margin-left:4px;font-size:13px;font-variant-numeric:tabular-nums}
+.kd .kw-lesson [aria-expanded=true] svg{transform:rotate(-90deg)}
+.kd .kw-lesson .kd-clip{margin:10px 0 0;padding:0;background:transparent;text-align:left}
+.kd .kw-lesson video{display:block;width:min(100%,40vh);max-height:66vh;aspect-ratio:20/33}
+.kd .kw-lesson figcaption{margin-top:5px;font-size:13px}
+.kd .kw-lesson video::cue{font-size:0.72em;color:#e3e3ed;background-color:#101014}
 @container(min-width:851px) and (max-width:910px){
  .kd .kd-start{gap:16px;grid-template-columns:1.2fr 1fr}
  .kd .kd-start h2{font-size:16px}

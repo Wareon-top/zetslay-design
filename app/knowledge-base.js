@@ -250,7 +250,7 @@ function kbGuideNav(id){
  const tabs=devices?`<nav class="kd-devices" aria-label="Инструкция для устройства">${kbDevices.map(([slug,label])=>
   `<button type="button" data-kb-open="${slug}" aria-current="${slug===id?'page':'false'}">${label}</button>`).join('')}</nav>`:'';
  const keyGuide=Object.keys(kbPlatforms).find(key=>kbPlatforms[key].key===id);
- const resume=keyGuide?`<button class="kd-resume" type="button" data-kb-open="connect" data-kb-device="${keyGuide}" data-kb-step="3">К шагу 3 из 5 · Ключ ${kbIcon('chevron')}</button>`:'';
+ const resume=keyGuide?`<button class="kd-resume" type="button" data-kb-open="connect" data-kb-device="${keyGuide}" data-kb-step="3">К шагу 3 из 5 · Ключ ${kbIcon('chevron')}</button>${kbLesson(2)}`:'';
  return `${tabs}${resume}<a class="kb-text-link kd-film" href="https://youtu.be/EHlRSF1kd84" target="_blank" rel="noopener noreferrer">Подключение FunPay · YouTube ${kbIcon('external')}</a>`;
 }
 // Static teaching material only. No account data, remote embeds or autoplay.
@@ -291,6 +291,38 @@ function kbPickDevice(value){
 function kbClearRoute(url){
  for(const key of ['kb','kbStep','kbDevice'])url.searchParams.delete(key);
 }
+const kbClips=[
+ ['bot','Рабочий бот',18],['link','Привязка Telegram',23],['key','Ключ магазина',16],
+ ['proxy','Выбор прокси',20],['verify','Проверка подключения',18]
+];
+function kbLesson(step){
+ const [,label,seconds]=kbClips[step];
+ return `<div class="kw-lesson">
+  <button type="button" data-kb-lesson="${step}" aria-expanded="false" aria-controls="kb-player-${step}">
+   <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" stroke="none" d="M6 3.8v16.4L20 12z"/></svg>
+   <span>Смотреть видео</span><time datetime="PT${seconds}S">0:${seconds}</time>
+  </button>
+  <div id="kb-player-${step}" hidden aria-label="${label}"></div>
+ </div>`;
+}
+function kbPlayLesson(button){
+ const [slug,label]=kbClips[button.dataset.kbLesson];
+ const panel=button.nextElementSibling;
+ const open=panel.hidden;
+ panel.hidden=!open;
+ button.setAttribute('aria-expanded',String(open));
+ button.querySelector('span').textContent=open?'Скрыть видео':'Смотреть видео';
+ if(!open){panel.querySelector('video')?.pause();return;}
+ if(!panel.firstElementChild){
+  panel.innerHTML=kbMedia(['fp-'+slug+'.mp4',label+' · без звука','fp-'+slug+'.vtt']);
+ }
+ const player=panel.querySelector('video');
+ player.play().catch(error=>{
+  if(error.name==='AbortError'||panel.hidden||!player.isConnected)return;
+  panel.querySelector('figcaption').textContent=error.name==='NotAllowedError'?'Нажмите ▶ на видео для запуска.':'Видео недоступно. Ниже есть инструкция со снимками экрана.';
+ });
+ button.closest('.kw-lesson').scrollIntoView({block:'nearest'});
+}
 function kbWalkMarkup(a){
  const {step,device}=kbState, os=kbPlatforms[device], s=a.sections[step];
  const labels=['Бот','Привязка','Ключ','Прокси','Проверка'];
@@ -310,6 +342,7 @@ function kbWalkMarkup(a){
    <div class="kw-copy">
     <h3 tabindex="-1"><span class="kd-sr">Шаг ${step+1} из 5. </span>${s.title}</h3>
     <p>${s.body[0]}</p>
+    ${kbLesson(step)}
     <button class="kw-jump" type="button" data-walk-jump="figure"><img alt="" src="assets/guide/${screen}-${s.shots[0][0]}.png">${gallery?'Посмотреть оба экрана':'Посмотреть пример'} ${kbIcon('chevron')}</button>
     <ol${step===3?' class="kw-options"':''}>${s.steps.map(t=>`<li>${kbEscape(t)}</li>`).join('')}</ol>
     <p class="kw-note">${s.notice}</p>
@@ -494,6 +527,7 @@ function kbOpen(id,{updateUrl=true,focus=true,device,step,replace=false}={}){
  kbState.article=id;
  root.querySelector('[data-kb-library]').hidden=true;
  const reader=root.querySelector('[data-kb-reader]');reader.hidden=false;
+ reader.querySelector('video')?.pause?.();
  const c=kbCategory(a.category);
  reader.innerHTML=`<div class="kd-tools">
    <button type="button" data-kb-back>${kbIcon('arrow-left')} К списку</button>
@@ -524,6 +558,7 @@ function kbOpen(id,{updateUrl=true,focus=true,device,step,replace=false}={}){
 function kbClose({focus=true,updateUrl=true}={}){
  const root=document.querySelector('[data-knowledge-base]');if(!root)return;
  const previous=kbState.article;kbState.article=null;
+ root.querySelector('[data-kb-reader] video')?.pause?.();
  root.querySelector('[data-kb-reader]').hidden=true;root.querySelector('[data-kb-library]').hidden=false;
  if(updateUrl){
   const url=new URL(location.href);kbClearRoute(url);history.replaceState(null,'',url.href);
@@ -593,6 +628,8 @@ function kbInit(){
  });
  root.addEventListener('click',event=>{
   const find=s=>event.target.closest(s);
+  const lesson=find('[data-kb-lesson]');
+  if(lesson){kbPlayLesson(lesson);return;}
   const jump=find('[data-walk-jump]');
   if(jump){
    const target=root.querySelector(jump.dataset.walkJump==='figure'?'.kw figure':'.kw h3');
