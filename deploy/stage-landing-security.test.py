@@ -46,12 +46,16 @@ class LandingSecurityTests(unittest.TestCase):
     (repo/'app').mkdir();(repo/'app/index.html').write_text('ACCOUNT_KEEP')
     def git(*args):return subprocess.check_output(['git',*args],cwd=repo,text=True,stderr=subprocess.DEVNULL).strip()
     git('init');git('config','user.email','fixture@example.invalid');git('config','user.name','Fixture');git('add','.');git('commit','-m','fixture');revision=git('rev-parse','HEAD');(repo/'landing-security.css').write_text('LEGACY_CSS_KEEP')
+    # The release contains the new style, but the simulated installation starts without it.
+    (repo/m.CSS).unlink()
     env={**os.environ,'ZETSLAY_SITE_DIR':str(repo),'ZETSLAY_BACKUP_DIR':str(backup),'ZETSLAY_SECURITY_DESIGN_REVISION':revision}
     if mode=='preflight':env['ZETSLAY_SECURITY_DESIGN_PREFLIGHT_ONLY']='true'
     if mode=='rollback':
      bin=root/'bin';bin.mkdir();p=bin/'mv';p.write_text('#!/bin/bash\ncase "$*" in *index.html*) exit 23;; esac\nexec /bin/mv "$@"\n');p.chmod(0o755);env['PATH']=str(bin)+':'+env['PATH']
     r=subprocess.run(['bash',str(ROOT/'deploy/update-landing-security.sh')],env=env,capture_output=True,text=True,timeout=20)
-    if mode=='install':self.assertEqual(r.returncode,0,r.stdout+r.stderr);self.assertIn(m.CSS,(repo/'index.html').read_text());self.assertEqual((repo/m.CSS).stat().st_mode&0o777,0o644)
+    if mode=='install':
+     self.assertEqual(r.returncode,0,r.stdout+r.stderr);self.assertIn(m.CSS,(repo/'index.html').read_text());self.assertEqual((repo/m.CSS).stat().st_mode&0o777,0o644)
+     self.assertEqual((repo/m.CSS).read_bytes(),(ROOT/m.CSS).read_bytes())
     else:self.assertEqual((repo/'index.html').read_bytes(),original);self.assertFalse((repo/m.CSS).exists());self.assertEqual(r.returncode==0,mode=='preflight')
     self.assertEqual((repo/'app/index.html').read_text(),'ACCOUNT_KEEP');self.assertEqual((repo/'landing-security.css').read_text(),'LEGACY_CSS_KEEP')
     if mode!='preflight':self.assertEqual(next(backup.iterdir()).stat().st_mode&0o777,0o600)
