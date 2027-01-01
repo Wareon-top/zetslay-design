@@ -5,7 +5,7 @@ import vm from 'node:vm';
 import {readFileSync,mkdtempSync,mkdirSync,writeFileSync,rmSync} from 'node:fs';
 import {join} from 'node:path';
 import {spawnSync} from 'node:child_process';
-const appSource=readFileSync(new URL('./app.js',import.meta.url),'utf8').replace(/\ninit\(\);\s*$/,'');
+const appSource=readFileSync(new URL('./app.js',import.meta.url),'utf8').replaceAll('\r\n','\n').replace(/\ninit\(\);\s*$/,'');
 const profileSource=readFileSync(new URL('./profile.js',import.meta.url),'utf8');
 const dto={profile:{authorId:'author_12345678-1234-1234-1234-123456789abc',displayName:'Автор',bio:'Описание',avatar:'',publicVisible:false,version:0},identity:{email:null,telegramUserId:'123456',telegramUsername:'seller_test',role:'user',createdAt:'2026-10-01T00:00:00Z'},plan:{id:'pro_demo',active:true}};
 function harness(){
@@ -65,10 +65,11 @@ test('deployment preserves VPS edits, removes only retired views and runs idempo
     html=html.replace('<section class="view" data-view="guide"','<section class="view" data-view="telegram"><section><p>BOT_SETTINGS</p></section></section>\n<section class="view" data-view="security"><section><p>SESSION_SETTINGS</p></section></section>\n<section class="view" data-view="guide"');
     writeFileSync(join(local,'app.js'),original);writeFileSync(join(local,'index.html'),html);
     const script=fileURLToPath(new URL('../deploy/stage-profile-ui.py',import.meta.url)),incoming=fileURLToPath(new URL('./',import.meta.url));
-    let r=spawnSync('python3',[script,local,incoming,out],{encoding:'utf8'});assert.equal(r.status,0,r.stderr);
-    const app=readFileSync(join(out,'app.js'),'utf8'),page=readFileSync(join(out,'index.html'),'utf8');assert.match(app,/VPS_CUSTOM_PROXY_AND_CATALOG/);assert.ok(app.includes('function confirmConnectionReset'));assert.match(page,/https:\/\/api.zetslay.pro/);assert.doesNotMatch(page,/data-view="(?:telegram|security)"|data-view-target="(?:telegram|security)"/);assert.match(page,/data-view="profile"/);assert.match(page,/data-view="author"/);
-    const unchanged=name=>new RegExp('^(?:async )?function '+name+'\\([^\\n]*\\) \\{.*?^\\}\\n','ms');for(const name of ['renderPlugins','renderConnectionWizard','advanceConnectionWizard','confirmConnectionReset'])assert.equal(app.replaceAll('\r\n','\n').match(unchanged(name))[0],original.replaceAll('\r\n','\n').match(unchanged(name))[0]);
-    r=spawnSync('python3',[script,out,incoming,out],{encoding:'utf8'});assert.equal(r.status,0,r.stderr);assert.equal(readFileSync(join(out,'app.js'),'utf8'),app);assert.equal(readFileSync(join(out,'index.html'),'utf8'),page);
+    const options={encoding:'utf8',env:{...process.env,PYTHONUTF8:'1'}};
+    let r=spawnSync('python3',[script,local,incoming,out],options);assert.equal(r.status,0,r.stderr);
+    const app=readFileSync(join(out,'app.js'),'utf8').replaceAll('\r\n','\n'),page=readFileSync(join(out,'index.html'),'utf8');assert.match(app,/VPS_CUSTOM_PROXY_AND_CATALOG/);assert.ok(app.includes('function confirmConnectionReset'));assert.match(page,/https:\/\/api.zetslay.pro/);assert.doesNotMatch(page,/data-view="(?:telegram|security)"|data-view-target="(?:telegram|security)"/);assert.match(page,/data-view="profile"/);assert.match(page,/data-view="author"/);
+    const unchanged=name=>new RegExp('^(?:async )?function '+name+'\\([^\\n]*\\) \\{.*?^\\}\\n','ms');for(const name of ['renderPlugins','renderConnectionWizard','advanceConnectionWizard','confirmConnectionReset'])assert.equal(app.match(unchanged(name))[0],original.replaceAll('\r\n','\n').match(unchanged(name))[0]);
+    r=spawnSync('python3',[script,out,incoming,out],options);assert.equal(r.status,0,r.stderr);assert.equal(readFileSync(join(out,'app.js'),'utf8').replaceAll('\r\n','\n'),app);assert.equal(readFileSync(join(out,'index.html'),'utf8'),page);
     assert.equal(spawnSync(process.execPath,['--check',join(out,'app.js')]).status,0);
     assert.equal(readFileSync(join(local,'app.js'),'utf8'),original);
   }finally{rmSync(root,{recursive:true,force:true});}
