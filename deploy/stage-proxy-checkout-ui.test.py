@@ -1,5 +1,6 @@
 from pathlib import Path
 import importlib.util
+import hashlib
 import json
 import os
 import shutil
@@ -19,6 +20,11 @@ class LoadingInstallerTests(unittest.TestCase):
         (root / 'app').mkdir();(root / 'deploy').mkdir()
         patches = json.loads((ROOT / 'deploy/proxy-checkout-ui-patches.json').read_text())
         files = {name: (ROOT / 'app' / name).read_text() for name in m.FILES}
+        # These repair scripts target the historical checkout, before the renewal UI.
+        # Pin its actual source, independent of changes to the current storefront.
+        snapshot = (ROOT / 'deploy/proxy-checkout-e314c85.js.txt').read_text(encoding='utf-8')
+        self.assertEqual(hashlib.sha256(snapshot.encode()).hexdigest(), '83aacc145cd0737e173b1b4d8db1bc274633dfc2a743b9e29dfad5bbc642f84b')
+        files['proxy-shop.js'] = snapshot
         for patch in reversed(patches):
             self.assertEqual(files[patch['file']].count(patch['after']), 1, patch['name'])
             files[patch['file']] = files[patch['file']].replace(patch['after'], patch['before'], 1)
