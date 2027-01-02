@@ -60,3 +60,57 @@ dialog.trial-prep a { color:#ffab75; text-underline-offset:3px; }
   dialog.trial-prep p,.trial-prep li>span { font-size:13px; }
   .trial-prep__actions { margin-top:14px; }
 }
+
+/* Release gift. Preserve the entire supplied image at its native aspect ratio. */
+.sidebar__bottom .release-gift:not([hidden]) {
+  display:block; position:relative; isolation:isolate; width:100%; min-width:0; flex:none;
+  padding:0; border:0; border-radius:13px; overflow:hidden; background:#0779e4;
+  color:white; cursor:pointer; font:inherit; transition:transform .16s, filter .16s;
+}
+.release-gift[hidden],.release-gift .release-gift__compact { display:none; }
+.release-gift img { display:block; width:100%; height:auto; }
+.release-gift__cta {
+  display:flex; align-items:center; justify-content:space-between; padding:0 12px;
+  min-height:32px; font-size:13px; font-weight:600; letter-spacing:-.02em;
+  background:#095abc;
+}
+.release-gift svg { width:16px; height:16px; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; fill:none; }
+@media (hover:hover) { .sidebar__bottom .release-gift:enabled:hover { filter:brightness(1.09); } }
+.release-gift:disabled { cursor:progress; }
+.release-gift:focus-visible,body dialog.gift-receipt .gift-receipt__card button:focus-visible { outline:3px solid #87c6ff; outline-offset:3px; }
+@media (prefers-reduced-motion:no-preference) {
+  .sidebar__bottom .release-gift:enabled:active { transform:scale(.976); }
+  .gift-receipt[open] .gift-receipt__card { animation:gift-arrive .25s cubic-bezier(.17,.8,.29,1); }
+}
+@keyframes gift-arrive { from { opacity:0; transform:translateY(7px) scale(.96); } }
+@media (min-width: 1200px) {
+  .zs-nav-collapsed .sidebar__bottom .release-gift:not([hidden]) { display:grid; place-items:center; height:44px; }
+  .zs-nav-collapsed .release-gift :is(img,.release-gift__cta) { display:none; }
+  .zs-nav-collapsed .release-gift .release-gift__compact { display:block; width:22px; height:22px; }
+}
+@media (max-height: 580px) {
+  .sidebar__bottom .release-gift:not([hidden]) { display:flex; align-items:center; background:#095abc; }
+  .release-gift img { width:44%; }
+  .release-gift__cta { padding:0 8px; line-height:1.2; text-align:left; }
+  .release-gift__cta svg { display:none; }
+}
+dialog.gift-receipt {
+  position:fixed; inset:0; width:min(344px,calc(100vw - 32px)); max-width:none; height:fit-content;
+  max-height:none; margin:auto; padding:0; border:0; overflow:visible; background:transparent;
+  color:#fafafa; font-family:-apple-system,BlinkMacSystemFont,Inter,system-ui,sans-serif;
+}
+dialog.gift-receipt::backdrop { background:rgba(5,9,16,.52); backdrop-filter:blur(7px); }
+.gift-receipt__particles { position:fixed; inset:0; pointer-events:none; overflow:hidden; }
+.gift-receipt__particles i { position:absolute; top:48%; left:50%; width:7px; height:12px; border-radius:2px; opacity:0; }
+.gift-receipt__card {
+  position:relative; box-sizing:border-box; max-height:calc(100dvh - 24px); overflow:auto;
+  padding:28px 20px 20px; border-radius:26px; background:#202126;
+  border:1px solid #ffffff1f; box-shadow:0 22px 84px #0006; text-align:center;
+}
+.gift-receipt__check { display:block; width:48px; height:48px; margin:0 auto 16px; fill:#248aff; }
+.gift-receipt__check circle { stroke:none; }
+.gift-receipt__check path { fill:none; stroke:white; stroke-width:3.5; stroke-linecap:round; stroke-linejoin:round; }
+dialog.gift-receipt .gift-receipt__card h2 { margin:0; font-family:inherit; font-size:22px; line-height:1.18; font-weight:650; letter-spacing:-.035em; text-wrap:balance; }
+.gift-receipt p { white-space:pre-line; margin:10px auto 22px; color:#c6c7ce; font-size:14px; line-height:1.45; text-wrap:balance; }
+.gift-receipt button { width:100%; min-height:46px; border:0; border-radius:14px; font:inherit; font-size:16px; font-weight:600; color:white; background:#096bdc; cursor:pointer; }
+.gift-receipt button:hover { background:#1074e8; }

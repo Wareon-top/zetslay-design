@@ -2,10 +2,12 @@
 const sidebarTrialUi = { scope:'', request:0, pending:false, data:null, error:'', receivedAt:0, checkedAt:0 };
 function sidebarTrialScope() { return `${authState.token || ''}:${typeof sessionGeneration === 'number' ? sessionGeneration : ''}`; }
 function sidebarTrialData(value) {
+  const extended = value?.releaseGift?.available === false && value.releaseGift.extended === true;
+  const seconds = extended ? 518400 : 259200;
   if (!value || !['available','active','used','plan_active'].includes(value.state) || value.durationHours !== 72 ||
-      !Number.isFinite(Date.parse(value.serverNow)) || !Number.isSafeInteger(value.remainingSeconds) || value.remainingSeconds < 0 || value.remainingSeconds > 259200) throw new Error('Не удалось проверить пробный доступ');
+      !Number.isFinite(Date.parse(value.serverNow)) || !Number.isSafeInteger(value.remainingSeconds) || value.remainingSeconds < 0 || value.remainingSeconds > seconds) throw new Error('Не удалось проверить пробный доступ');
   if (value.state === 'active' && (!Number.isFinite(Date.parse(value.startedAt)) || !Number.isFinite(Date.parse(value.expiresAt)) ||
-      Date.parse(value.expiresAt)-Date.parse(value.startedAt)!==259200000 || Date.parse(value.serverNow)<Date.parse(value.startedAt) || Date.parse(value.serverNow)>=Date.parse(value.expiresAt) || value.remainingSeconds!==Math.ceil((Date.parse(value.expiresAt)-Date.parse(value.serverNow))/1000))) throw new Error('Не удалось проверить срок пробного доступа');
+      Date.parse(value.expiresAt)-Date.parse(value.startedAt)!==seconds*1000 || Date.parse(value.serverNow)<Date.parse(value.startedAt) || Date.parse(value.serverNow)>=Date.parse(value.expiresAt) || value.remainingSeconds!==Math.ceil((Date.parse(value.expiresAt)-Date.parse(value.serverNow))/1000))) throw new Error('Не удалось проверить срок пробного доступа');
   return value;
 }
 function sidebarTrialModel(data, elapsed = 0) {
@@ -25,7 +27,10 @@ function renderSidebarTrial() {
   if (!root) return;
   const scope = sidebarTrialScope();
   if (sidebarTrialUi.scope !== scope) {
-    Object.assign(sidebarTrialUi, { scope, request:sidebarTrialUi.request+1, pending:false, data:null, error:'', receivedAt:0, checkedAt:0 });
+    const receipt = document.querySelector('.gift-receipt');
+    if (receipt?.open) receipt.close();
+    if (sidebarTrialUi.claiming && typeof subscriptionUi === 'object') subscriptionUi.activating = false;
+    Object.assign(sidebarTrialUi, { claiming:false, scope, request:sidebarTrialUi.request+1, pending:false, data:null, error:'', receivedAt:0, checkedAt:0 });
   }
   if (trialPreparation && !trialPreparationCurrent(trialPreparation)) closeTrialPreparation();
   const confirm = document.querySelector('[data-trial-confirm]');
@@ -33,7 +38,19 @@ function renderSidebarTrial() {
   const signedIn = Boolean(authState.user && authState.token);
   const model = sidebarTrialModel(sidebarTrialUi.data, Date.now()-sidebarTrialUi.receivedAt);
   const activePlan = authState.workspace?.plan;
-  root.hidden = signedIn && (sidebarTrialUi.data ? model.hidden === true : Boolean(activePlan?.active && ['start','growth','pro','maximum','pro_demo'].includes(activePlan.id)));
+  const gift = document.querySelector('[data-release-gift]');
+  const available = !!(gift && signedIn && authState.workspace?.id && sidebarTrialUi.data?.releaseGift?.available === true);
+  if (gift) {
+    gift.hidden = !available;
+    gift.disabled = sidebarTrialUi.pending;
+    gift.setAttribute('aria-busy',String(!!sidebarTrialUi.claiming));
+    const label = sidebarTrialUi.claiming ? 'Активируем…' : activePlan?.active ? 'Продлить на 3 дня' : 'Активировать 3 дня';
+    gift.title = label+' бесплатно';
+    gift.setAttribute('aria-label',gift.title);
+    const action = document.querySelector('[data-gift-action]');
+    if (action) action.textContent = label;
+  }
+  root.hidden = available || signedIn && (sidebarTrialUi.data ? model.hidden === true : Boolean(activePlan?.active && ['start','growth','pro','maximum','pro_demo'].includes(activePlan.id)));
   for (const [key,value] of Object.entries(model)) root.querySelector(`[data-trial-${key}]`)?.replaceChildren(document.createTextNode(value ?? ''));
   const button = root.querySelector('[data-trial-action]');
   if (button) {
@@ -133,7 +150,101 @@ function sidebarTrialClick() {
   if (model.destination) { setView(model.destination); return; }
   if (sidebarTrialUi.data.state === 'available') void loadSidebarTrial(true);
 }
+function giftConfetti(layer) {
+  layer.replaceChildren();
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches || !layer.animate) return;
+  const colors = ['#ff9142','#ffcf59','#76baff','#ffffff','#9d8aff'];
+  for (let i=0;i<58;i++) {
+    const fleck = document.createElement('i');
+    fleck.style.background = colors[i%colors.length];
+    layer.append(fleck);
+    const direction = i%2 ? 1 : -1;
+    const dx = direction*(24+Math.random()*Math.min(innerWidth*.51,450));
+    const peak = -(80+Math.random()*Math.min(innerHeight*.44,350));
+    const spin = direction*(300+Math.random()*400);
+    fleck.animate([
+      {transform:'translate(0,0) rotate(0)',opacity:0},
+      {opacity:1,offset:.06},
+      {transform:`translate(${dx*.74}px,${peak}px) rotate(${spin*.53}deg)`,offset:.4,easing:'ease-in'},
+      {transform:`translate(${dx}px,${innerHeight*.66}px) rotate(${spin}deg)`,opacity:0}
+    ],{duration:1150+Math.random()*640,delay:Math.random()*130,easing:'ease-out'}).onfinish=()=>fleck.remove();
+  }
+}
+
+function showGiftReceipt(title, details, celebrate=false) {
+  const dialog = document.querySelector('.gift-receipt');
+  dialog.querySelector('h2').textContent = title;
+  dialog.querySelector('p').textContent = details;
+  dialog.querySelector('.gift-receipt__check').style.display = celebrate ? '' : 'none';
+  dialog.showModal();
+  if (celebrate) giftConfetti(dialog.querySelector('.gift-receipt__particles'));
+}
+
+async function claimReleaseGift() {
+  const ui = sidebarTrialUi, scope = sidebarTrialScope(), id = authState.workspace?.id;
+  if (!id || !authState.token || !authState.user || ui.scope !== scope || ui.pending ||
+      ui.data?.releaseGift?.available !== true) return;
+  if (typeof subscriptionUi === 'object' && subscriptionUi.activating) return;
+  const request = ++ui.request;
+  const current = () => scope === sidebarTrialScope() && id === authState.workspace?.id && request === ui.request;
+  ui.pending = ui.claiming = true;
+  ui.error = '';
+  renderSidebarTrial();
+  // Ignore any subscription/status read started before this mutation.
+  const access = typeof subscriptionUi === 'object' ? subscriptionUi : null;
+  if (access) { access.epoch++; access.pending = false; access.activating = true; }
+  let receipt;
+  try {
+    const result = await apiRequest('/api/v1/subscription/release-gift',{authenticated:true,method:'POST',body:{}});
+    if (!current()) return;
+    const { workspace, gift, onboarding } = result, data = sidebarTrialData(result.trial);
+    const plan = workspace?.plan;
+    const repeated = gift === 'claimed';
+    if (workspace?.id !== id || !plan || data.releaseGift?.available !== false ||
+        !['trial','extended','paid','claimed'].includes(gift) ||
+        (!repeated && (plan.active !== true || !(Date.parse(plan.expiresAt)>Date.parse(data.serverNow)) ||
+          (gift==='paid' ? data.state!=='plan_active' || !['start','growth','pro','maximum'].includes(plan.id) :
+            data.state!=='active' || plan.id!=='trial_3d' || data.expiresAt!==plan.expiresAt)))) throw Error('gift');
+    authState.workspace = workspace;
+    if (typeof profileState === 'object' && profileState.data) profileState.data.plan = { ...plan };
+    ui.data = data;
+    ui.checkedAt = ui.receivedAt = Date.now();
+    if (onboarding) { state.onboarding = onboarding; if (typeof onboardingRevision==='number') onboardingRevision++; }
+    if (access) { access.data = null; access.dataScope = ''; access.error = ''; }
+    if (repeated) receipt = ['Подарок уже получен','Три дня уже начислены этому кабинету.'];
+    else {
+      const until = new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Moscow',day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit'}).format(new Date(plan.expiresAt));
+      receipt = [gift==='paid' ? 'Тариф продлён на 3 дня' : gift==='extended' ? 'Пробный период продлён на 3 дня' : 'Пробный период активирован',
+        'До '+until.replace(' г. в ', ' в ')+'\u00a0МСК.\nБез списаний с баланса.',true];
+    }
+  } catch {
+    receipt = ['Не удалось проверить доступ','Попробуйте нажать на баннер ещё раз. Повторное нажатие безопасно.'];
+  } finally {
+    if (current()) {
+      if (access) access.activating = false;
+      ui.pending = ui.claiming = false;
+      renderSidebarTrial();
+    }
+  }
+  if (!current()) return;
+  showGiftReceipt(...receipt);
+  if (ui.data?.releaseGift?.available === false) {
+    if (typeof renderDashboard === 'function') renderDashboard();
+    if (typeof renderTelegramOnboarding === 'function') renderTelegramOnboarding();
+    if (typeof renderBilling === 'function') renderBilling();
+    if (typeof renderProfile === 'function') renderProfile();
+    if (typeof subscriptionApply === 'function') subscriptionApply();
+    if (typeof subscriptionLoad === 'function') void subscriptionLoad();
+    if (typeof loadPluginCatalog === 'function' && authState.workspace.plan.active) void loadPluginCatalog();
+  }
+}
+
 function bootstrapSidebarTrial() {
+  document.querySelector('[data-release-gift]')?.addEventListener('click',claimReleaseGift);
+  document.querySelector('.gift-receipt')?.addEventListener('close',()=>{
+    document.querySelector('.gift-receipt__particles')?.replaceChildren();
+    document.querySelector('[data-release-gift]:not([hidden]),.sidebar__bottom .nav__access:not([hidden]),[data-sidebar-trial]:not([hidden]) [data-trial-action]')?.focus();
+  });
   if (typeof renderDashboard === 'function') {
     const previous = renderDashboard;
     renderDashboard = function(...args) { const result = previous.apply(this,args); renderSidebarTrial(); return result; };
