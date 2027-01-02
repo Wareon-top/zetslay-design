@@ -48,7 +48,8 @@ class StageTest(unittest.TestCase):
    import re
    html=re.sub(r'<button[^>]*data-view-target="proxy-shop".*?</button>', '',html,flags=re.S)
    html=re.sub(r'<section[^>]*data-view="proxy-shop".*?</section>', '',html,flags=re.S)
-   app=(ROOT/'app/app.js').read_text().replace("'proxy-shop': 'Прокси', ", '')+'\n// LOCAL API OVERRIDE\n'
+   app=(ROOT/'app/app.js').read_text().replace("\n  'proxy-shop': 'Прокси',", '')+'\n// LOCAL API OVERRIDE\n'
+   self.assertNotIn("'proxy-shop': 'Прокси',",app)
    (root/'index.html').write_text(html);(root/'app.js').write_text(app);(root/'payments.js').write_text((ROOT/'app/payments.js').read_text())
    m.stage(root,ROOT/'app',root/'out')
    updated=(root/'out/index.html').read_text();patched=(root/'out/app.js').read_text()
@@ -74,5 +75,12 @@ class StageTest(unittest.TestCase):
    trial=re.search(r'<aside[^>]*data-sidebar-trial.*?</aside>',html,re.S)[0]
    m.stage(root,ROOT/'app',root/'out');updated=(root/'out/index.html').read_text()
    self.assertNotIn('OLD PROXY OFFER',updated);self.assertEqual(updated.count('class="ps-invite-visual"'),2)
-   self.assertIn(trial,updated);self.assertIn('sidebar-trial.css?v=20261023-trial-restored',updated);self.assertEqual(updated.count('data-account-signout'),1)
+   self.assertIn(trial,updated);self.assertEqual(updated.count('data-account-signout'),1)
+   # Upgrading proxy offers must preserve the installed trial assets and gift exactly.
+   for pattern in (r'<link[^>]*href="sidebar-trial\.css\?v=[^"]+"[^>]*>',
+                   r'<script[^>]*src="sidebar-trial\.js\?v=[^"]+"[^>]*></script>',
+                   r'<button[^>]*data-release-gift\b.*?</button>'):
+    original=re.findall(pattern,html,re.S)
+    self.assertEqual(len(original),1)
+    self.assertEqual(re.findall(pattern,updated,re.S),original)
 if __name__=='__main__':unittest.main()
